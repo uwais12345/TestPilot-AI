@@ -7,6 +7,7 @@ interface AiConsentModalProps {
   project: Project | null;
   aiStatus: AIStatusResponse | null;
   isAiAnalyzing: boolean;
+  actionLabel?: string;
   onClose: () => void;
   onConfirm: () => Promise<void>;
 }
@@ -16,6 +17,7 @@ export function AiConsentModal({
   project,
   aiStatus,
   isAiAnalyzing,
+  actionLabel = "Start AI Analysis",
   onClose,
   onConfirm,
 }: AiConsentModalProps) {
@@ -134,7 +136,7 @@ export function AiConsentModal({
               className="flex items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-1.5 font-semibold text-white hover:bg-[#9C3C1B] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isAiAnalyzing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              Start AI Analysis
+              {actionLabel}
             </button>
           </div>
         </form>

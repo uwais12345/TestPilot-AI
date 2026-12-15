@@ -518,14 +518,25 @@ export function useWorkspace() {
   }, [activeProject, handleRequestError, notifySuccess, openFile, refreshLearning, refreshQualityReport, syncProjectsList]);
 
   const handleGenerateTests = useCallback(
-    async (targetFile?: string | null) => {
+    async (targetFile?: string | null, sourceSharingConsent = false) => {
       if (!activeProject || inFlightLocks.current.has("gentests")) return;
+      if (!sourceSharingConsent) {
+        setError(
+          "Explicit source-sharing consent is required before sending code snippets to Groq AI for test generation."
+        );
+        return;
+      }
       const targetProjectId = activeProject.id;
       inFlightLocks.current.add("gentests");
       setIsGeneratingTests(true);
       setError(null);
       try {
-        const created = await api.generateTests(targetProjectId, targetFile);
+        const created = await api.generateTests(
+          targetProjectId,
+          targetFile,
+          sourceSharingConsent
+        );
+        setAiRateLimitedUntil(null);
         const listResp = await api.listGeneratedTests(targetProjectId);
         if (activeProjectIdRef.current !== targetProjectId) return;
         setGeneratedTests(listResp.tests);

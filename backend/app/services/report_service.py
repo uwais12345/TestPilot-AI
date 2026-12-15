@@ -155,7 +155,23 @@ def build_consolidated_report(
         maintainability_findings=maint_findings,
     )
 
-    # 4. Resolve test execution run (prefer baseline or explicitly requested run)
+    # 4. Resolve fix verification first so automated_testing accurately reflects the baseline suite
+    if verification_id:
+        ver_row = db.get(FixVerification, verification_id)
+        if not ver_row or ver_row.project_id != project.id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Requested verification_id not found for this project.",
+            )
+    else:
+        ver_row = db.scalars(
+            select(FixVerification)
+            .where(FixVerification.project_id == project.id)
+            .order_by(FixVerification.created_at.desc())
+            .limit(1)
+        ).first()
+
+    # Resolve baseline test execution run (never silently substitute corrected sandbox run)
     if test_run_id:
         test_run = db.get(TestRun, test_run_id)
         if not test_run or test_run.project_id != project.id:
@@ -163,6 +179,15 @@ def build_consolidated_report(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Requested test_run_id not found for this project.",
             )
+    elif ver_row and ver_row.baseline_run_id:
+        test_run = db.get(TestRun, ver_row.baseline_run_id)
+        if not test_run:
+            test_run = db.scalars(
+                select(TestRun)
+                .where(TestRun.project_id == project.id)
+                .order_by(TestRun.started_at.desc())
+                .limit(1)
+            ).first()
     else:
         test_run = db.scalars(
             select(TestRun)
@@ -232,21 +257,7 @@ def build_consolidated_report(
         except Exception:
             pass
 
-    # 6. Fix verification section
-    if verification_id:
-        ver_row = db.get(FixVerification, verification_id)
-        if not ver_row or ver_row.project_id != project.id:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Requested verification_id not found for this project.",
-            )
-    else:
-        ver_row = db.scalars(
-            select(FixVerification)
-            .where(FixVerification.project_id == project.id)
-            .order_by(FixVerification.created_at.desc())
-            .limit(1)
-        ).first()
+    # 6. Fix verification section (resolved above)
 
     if ver_row:
         comp = {}
@@ -355,7 +366,9 @@ def build_consolidated_report(
         for r in test_results_schemas
         if r.status in {"failed", "error"}
     ]
-    if fix_section.available and fix_section.remaining_failing_tests:
+    if fix_section.available and fix_section.verification_status == "Verified for Tested Behaviour":
+        unresolved = []
+    elif fix_section.available and fix_section.remaining_failing_tests:
         unresolved = fix_section.remaining_failing_tests
 
     known_lims = [

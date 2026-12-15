@@ -189,10 +189,19 @@ def test_pytest_generation_validates_ast_and_blocks_traversal(test_client, monke
     assert demo_resp.status_code == 201
     project_id = demo_resp.json()["id"]
 
+    # Reject missing or false source-sharing consent -> 403
+    no_consent = client.post(
+        f"/api/projects/{project_id}/tests/generate",
+        json={"target_file": "calculator.py"},
+    )
+    assert no_consent.status_code == 403
+    no_body = client.post(f"/api/projects/{project_id}/tests/generate")
+    assert no_body.status_code == 403
+
     # Reject path traversal in target_file
     bad_resp = client.post(
         f"/api/projects/{project_id}/tests/generate",
-        json={"target_file": "../secrets.py"},
+        json={"target_file": "../secrets.py", "source_sharing_consent": True},
     )
     assert bad_resp.status_code == 400
 
@@ -252,7 +261,7 @@ def test_pytest_generation_validates_ast_and_blocks_traversal(test_client, monke
 
     gen_resp = client.post(
         f"/api/projects/{project_id}/tests/generate",
-        json={"target_file": "calculator.py"},
+        json={"target_file": "calculator.py", "source_sharing_consent": True},
     )
     assert gen_resp.status_code == 200
     gen_data = gen_resp.json()

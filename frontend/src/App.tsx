@@ -123,7 +123,9 @@ export function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [runTestsModalOpen, setRunTestsModalOpen] = useState(false);
-  const [aiConsentOpen, setAiConsentOpen] = useState(false);
+  const [aiConsentAction, setAiConsentAction] = useState<
+    null | { type: "analyze" } | { type: "gentests"; targetFile?: string | null }
+  >(null);
   const [pipelineModalOpen, setPipelineModalOpen] = useState(false);
   const [isPipelineRunning, setIsPipelineRunning] = useState(false);
 
@@ -292,7 +294,7 @@ export function App() {
             onOpenImportModal={() => setImportModalOpen(true)}
             onRunCompleteAnalysis={() => setPipelineModalOpen(true)}
             onRunStaticAnalysis={() => void handleRunAnalysis()}
-            onRunAiAnalysis={() => setAiConsentOpen(true)}
+            onRunAiAnalysis={() => setAiConsentAction({ type: "analyze" })}
           />
         }
         banners={banners}
@@ -545,7 +547,9 @@ export function App() {
                       selectedAiFinding={selectedAiFinding}
                       onSelectAiFinding={(f) => void handleSelectAiFinding(f)}
                       isGeneratingTests={isGeneratingTests}
-                      onGenerateTestsForFile={(fp) => void handleGenerateTests(fp)}
+                      onGenerateTestsForFile={(fp) =>
+                        setAiConsentAction({ type: "gentests", targetFile: fp })
+                      }
                       onViewDiffInVerifier={() => setActiveSection("fix_verification")}
                       onVerifyFixInVerifier={() => setActiveSection("fix_verification")}
                     />
@@ -566,7 +570,9 @@ export function App() {
                     selectedFilePath={selectedFilePath}
                     isGeneratingTests={isGeneratingTests}
                     hasActiveProject={Boolean(activeProject)}
-                    onGenerateTests={(target) => void handleGenerateTests(target)}
+                    onGenerateTests={(target) =>
+                      setAiConsentAction({ type: "gentests", targetFile: target })
+                    }
                     runnerStatus={runnerStatus}
                     testRuns={testRuns}
                     activeTestRun={activeTestRun}
@@ -655,7 +661,9 @@ export function App() {
                     selectedFilePath={selectedFilePath}
                     isGeneratingTests={isGeneratingTests}
                     hasActiveProject={Boolean(activeProject)}
-                    onGenerateTests={(target) => void handleGenerateTests(target)}
+                    onGenerateTests={(target) =>
+                      setAiConsentAction({ type: "gentests", targetFile: target })
+                    }
                     runnerStatus={runnerStatus}
                     testRuns={testRuns}
                     activeTestRun={activeTestRun}
@@ -731,7 +739,9 @@ export function App() {
                         setMobileWorkspacePane("code");
                       }}
                       isGeneratingTests={isGeneratingTests}
-                      onGenerateTestsForFile={(fp) => void handleGenerateTests(fp)}
+                      onGenerateTestsForFile={(fp) =>
+                        setAiConsentAction({ type: "gentests", targetFile: fp })
+                      }
                       onViewDiffInVerifier={() => setActiveSection("fix_verification")}
                       onVerifyFixInVerifier={() => setActiveSection("fix_verification")}
                     />
@@ -744,7 +754,9 @@ export function App() {
                       selectedFilePath={selectedFilePath}
                       isGeneratingTests={isGeneratingTests}
                       hasActiveProject={Boolean(activeProject)}
-                      onGenerateTests={(target) => void handleGenerateTests(target)}
+                      onGenerateTests={(target) =>
+                        setAiConsentAction({ type: "gentests", targetFile: target })
+                      }
                       runnerStatus={runnerStatus}
                       testRuns={testRuns}
                       activeTestRun={activeTestRun}
@@ -960,7 +972,7 @@ export function App() {
               aiStatus={aiStatus}
               aiAnalysis={aiAnalysis}
               isAiAnalyzing={isAiAnalyzing}
-              onRequestAiAnalysis={() => setAiConsentOpen(true)}
+              onRequestAiAnalysis={() => setAiConsentAction({ type: "analyze" })}
               onInspectFindingInCode={(f) => {
                 void handleSelectAiFinding(f);
                 setActiveSection("workspace");
@@ -983,7 +995,9 @@ export function App() {
               isRunningTests={isRunningTests}
               isDebugging={isDebugging}
               debugAnalysis={debugAnalysis}
-              onGenerateTests={(target) => void handleGenerateTests(target)}
+              onGenerateTests={(target) =>
+                setAiConsentAction({ type: "gentests", targetFile: target })
+              }
               onOpenExecutionModal={() => setRunTestsModalOpen(true)}
               onSelectTestRun={(run) => void selectTestRun(run)}
               onDebugTestRun={(runId, consent, testResultId) =>
@@ -1075,12 +1089,21 @@ export function App() {
       />
 
       <AiConsentModal
-        open={aiConsentOpen}
+        open={Boolean(aiConsentAction)}
         project={activeProject}
         aiStatus={aiStatus}
-        isAiAnalyzing={isAiAnalyzing}
-        onClose={() => setAiConsentOpen(false)}
-        onConfirm={() => handleRunAiAnalysis(true)}
+        isAiAnalyzing={isAiAnalyzing || isGeneratingTests}
+        actionLabel={
+          aiConsentAction?.type === "gentests" ? "Generate Pytest Suites" : "Start AI Analysis"
+        }
+        onClose={() => setAiConsentAction(null)}
+        onConfirm={async () => {
+          if (aiConsentAction?.type === "gentests") {
+            await handleGenerateTests(aiConsentAction.targetFile, true);
+          } else {
+            await handleRunAiAnalysis(true);
+          }
+        }}
       />
 
       <PipelineModal

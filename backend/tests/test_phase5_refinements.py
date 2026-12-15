@@ -129,7 +129,7 @@ def test_test_generation_includes_contract_hints_and_flags_review(test_client, m
     monkeypatch.setattr("app.services.test_generation_service.call_groq_structured", fake_gen_call)
     resp = client.post(
         f"/api/projects/{project_id}/tests/generate",
-        json={"target_file": "calculator.py"},
+        json={"target_file": "calculator.py", "source_sharing_consent": True},
     )
     assert resp.status_code == 200
     assert "Documented Contract & Existing Tests:" in captured[0]

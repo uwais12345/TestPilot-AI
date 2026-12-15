@@ -225,10 +225,20 @@ def generate_tests(
     payload: Optional[TestGenerateRequest] = Body(default=None),
     db: Session = Depends(get_db),
 ) -> GeneratedTestsListResponse:
-    """Generate AST-validated Pytest suites using Groq AI without executing them."""
+    """Generate AST-validated Pytest suites using Groq AI after explicit source-sharing consent."""
+    if payload is None or not payload.source_sharing_consent:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Explicit source-sharing consent is required before sending code snippets to Groq AI for test generation.",
+        )
     project = project_service.get_project_or_404(db, project_id)
-    target_file = payload.target_file if payload else None
-    return test_generation_service.generate_tests_for_project(db, project, target_file=target_file)
+    target_file = payload.target_file
+    return test_generation_service.generate_tests_for_project(
+        db,
+        project,
+        target_file=target_file,
+        source_sharing_consent=payload.source_sharing_consent,
+    )
 
 
 @router.get("/projects/{project_id}/tests", response_model=GeneratedTestsListResponse)

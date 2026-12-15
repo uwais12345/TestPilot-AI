@@ -323,8 +323,9 @@ class AIAnalysisRunResponse(BaseModel):
 
 
 class TestGenerateRequest(BaseModel):
-    """Request payload for Phase 2 automated Pytest generation."""
+    """Consent-controlled request payload for Phase 2 automated Pytest generation."""
 
+    source_sharing_consent: bool = False
     target_file: Optional[str] = Field(
         default=None,
         description="Optional relative path of a single Python file; omit to generate for core source files.",

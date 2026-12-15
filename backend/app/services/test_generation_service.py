@@ -236,8 +236,14 @@ def generate_tests_for_project(
     db: Session,
     project: Project,
     target_file: Optional[str] = None,
+    source_sharing_consent: bool = False,
 ) -> GeneratedTestsListResponse:
-    """Generate and AST-validate Pytest suites for selected or core source files."""
+    """Generate and AST-validate Pytest suites for selected or core source files after consent."""
+    if not source_sharing_consent:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Explicit source-sharing consent is required before sending code snippets to Groq AI for test generation.",
+        )
     workspace_root = Path(project.workspace_path)
     if not workspace_root.exists():
         raise HTTPException(

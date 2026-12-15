@@ -142,13 +142,21 @@ export const api = {
   getAiFindings: (projectId: string) =>
     requestJson<AIAnalysisRunResponse>(`/api/projects/${encodeURIComponent(projectId)}/ai-findings`),
 
-  generateTests: (projectId: string, targetFile?: string | null) =>
+  generateTests: (
+    projectId: string,
+    targetFile?: string | null,
+    sourceSharingConsent = false
+  ) =>
     requestJson<GeneratedTestsListResponse>(
       `/api/projects/${encodeURIComponent(projectId)}/tests/generate`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(targetFile ? { target_file: targetFile } : {}),
+        body: JSON.stringify(
+          targetFile
+            ? { target_file: targetFile, source_sharing_consent: sourceSharingConsent }
+            : { source_sharing_consent: sourceSharingConsent }
+        ),
       }
     ),
 

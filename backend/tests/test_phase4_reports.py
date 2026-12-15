@@ -120,7 +120,14 @@ def test_quality_report_aggregates_persisted_records_and_exports_safely(test_cli
     rep = rep_resp.json()
     assert rep["static_analysis"]["available"] is True
     assert rep["static_analysis"]["total_findings"] > 0
+    assert rep["automated_testing"]["test_run_id"] == "rep-base-1"
+    assert rep["automated_testing"]["passed"] == 1
+    assert rep["automated_testing"]["failed"] == 1
+    assert rep["coverage"]["total_percentage"] == 50.0
     assert rep["fix_verification"]["available"] is True
+    assert rep["fix_verification"]["baseline_passed"] == 1
+    assert rep["fix_verification"]["corrected_passed"] == 2
+    assert rep["fix_verification"]["corrected_coverage"] == 60.0
     assert rep["fix_verification"]["verification_status"] == "Verified for Tested Behaviour"
     assert rep["self_learning"]["total_verified_patterns"] == 1
     assert str(workspaces_dir) not in json.dumps(rep)

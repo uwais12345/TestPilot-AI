@@ -187,7 +187,7 @@ export function PipelineModal({
             updateStage(sid, "Completed", `Reused ${list.total_tests} generated test suite(s)`);
           } else {
             updateStage(sid, "Running", "Generating behaviour-driven Pytest suites...");
-            const gen = await api.generateTests(project.id, null);
+            const gen = await api.generateTests(project.id, null, true);
             updateStage(sid, "Completed", `Generated ${gen.total_tests} Pytest suite(s)`);
           }
         } else if (sid === "docker") {
