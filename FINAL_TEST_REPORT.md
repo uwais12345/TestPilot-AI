@@ -157,3 +157,23 @@ Tested in headless Google Chrome via `playwright-core` against live Vite (`127.0
 3. **Consent Policy on Test Generation**: `POST /api/projects/{id}/ai-analyze` and `POST /api/test-runs/{id}/debug` strictly reject missing/`false`/bodyless `source_sharing_consent` with HTTP `403`, while `POST /api/projects/{id}/tests/generate` triggers Groq test synthesis when called directly (gated in the UI behind the Test Runner workflow).
 4. **Pre-existing Ruff Lint Notices**: Untouched files in `backend/app` contain pre-existing `B008`, `B023`, and `F401` notices; excluded from minimal audit edits to avoid unrelated refactors.
 5. **Untracked Prior `AUDIT_REPORT.md`**: Present in the workspace root prior to this session and left untouched per repository hygiene.
+
+---
+
+## 10. Consolidated UI/UX Refinement & Accessibility Evidence (`3f7b1fd`, `f6ef69e`)
+
+An independent Playwright and DOM audit refactored all 7 modules into a cohesive warm-neutral + terracotta developer workspace:
+
+- **Single Primary Scroll Flow (`AppShell.tsx`, `PageContainer.tsx`, `AIAnalysisScreen.tsx`, `OverviewScreen.tsx`):** Added `ideMode` to `AppShell` (enabled only for `Code Workspace`), eliminated nested vertical scrollboxes (`40–50px` mobile scroll starvation on `320x640` and `AIAnalysis` `max-h` trap on `1280x680`), and replaced fixed-height `Overview` project containers with paginated natural flow.
+- **Global Chrome & Brand Mark (`BrandLogo.tsx`, `TopBar.tsx`, `Sidebar.tsx`, `MetricStrip.tsx`):** Replaced duplicate header system status indicators with a dedicated `Sidebar` bottom `System status` panel (showing real backend/Groq/Docker health and rate-limit cooldown state), added a 24x24 transparent terracotta feedback-loop `BrandLogo`, and deduplicated multiple `+ Import` buttons on no-project onboarding (`headerImportCount: 1`).
+- **WCAG AA Contrast & Mobile Touch Targets (`tokens.ts`, `severity.ts`, 15 components):** Darkened muted/disabled/separator/syntax palette hexes (`#857F77` -> `#68635C`, `#A8A199` -> `#68635C`, `#D6D1C9` -> `#78726A`, `#A66B12` -> `#9A5B0C`), bringing computed contrast failures from `8` down to **`0`** across all **63** viewport x module checks (`320`, `375`, `425`, `768`, `1024`, `1280`, `1280x680`, `1440`, `1920` px; `0` horizontal overflows, `0` console/page/5xx errors, `0` missing ARIA labels).
+- **Verified Module Screenshots (`docs/screenshots/`):** Captured desktop screenshots across all 7 modules (`01_overview.png` through `07_quality_reports.png`).
+
+---
+
+## 11. Post-Audit Release Hardening & Quality Summary (`9dbc245`, `64d8c7c`)
+
+- **Consolidated Buggy Store Quality Benchmark (archived snapshot `docs/archive/FINAL_QUALITY_REPORT.md`):** `29` static findings (`AST: 2`, `Ruff: 11`, `Bandit: 11`, `Quality Engine: 5`) across `7` Python files (`148` code LOC, `19` functions, `13` dependencies), AI logic/maintainability reasoning (`openai/gpt-oss-120b`), Docker sandbox verification on `calculator.py` (`Partially Verified`: baseline `4/12` passing at `32.14%` coverage -> corrected sandbox `7/12` passing at `34.48%` coverage, `0` regressions, original SHA-256 unchanged).
+- **Test-Generation Consent Enforcement (`64d8c7c`):** Enforced explicit `source_sharing_consent` (`HTTP 403` when missing or `false`) on `POST /api/projects/{id}/tests/generate` in both backend validation and frontend `AiConsentModal` flows (`TestRunnerScreen`, `BottomPanel`, `IssuesPanel`, `PipelineModal`).
+- **Baseline vs. Corrected Report Accuracy (`64d8c7c`):** Updated `report_service.build_consolidated_report` so `automated_testing` and `coverage` resolve `baseline_run_id` when a `FixVerification` record exists, preventing temporary corrected sandbox runs from overwriting baseline project metrics.
+- **Latest Final Verification (`64d8c7c`):** Backend regression suite **40 passed, 3 warnings in 11.74s** (`pytest backend\tests -v`); frontend production build (`tsc -b && vite build`, `1612` modules) exited **0** (`7.87s`); link and secret scan confirmed `0` missing links and `0` tracked secrets/runtime artifacts. See [LEARNING_MEMORY_AUDIT_REPORT.md](LEARNING_MEMORY_AUDIT_REPORT.md) for the full self-learning investigation and acceptance test results.

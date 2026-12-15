@@ -31,8 +31,11 @@ frontend/.vite/
 *.tsbuildinfo
 npm-debug.log*
 
-# OS / IDE
+# OS / IDE & Temporary Audit Artifacts
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+AUDIT_REPORT.md
+scratch/
+*.log

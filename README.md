@@ -52,11 +52,11 @@ shortfundly_Task/
 │   └── requirements.txt
 ├── frontend/src/
 ├── demo_project/          # "Buggy Store" intentionally defective sample app
-├── docs/                  # PHASE_1..4_REPORT.md, ARCHITECTURE.md, FINAL_QUALITY_REPORT.md, screenshots/
+├── docs/                  # ARCHITECTURE.md, DEMO_GUIDE.md, REQUIREMENTS_TRACEABILITY.md, screenshots/, archive/
 ├── .env.example
 ├── .gitignore
+├── FINAL_TEST_REPORT.md
 ├── LEARNING_MEMORY_AUDIT_REPORT.md
-├── UI_UX_AUDIT_REPORT.md
 └── README.md
 ```
 
@@ -186,8 +186,7 @@ npm run build
 - [Architecture Overview](docs/ARCHITECTURE.md)
 - [Demo Guide](docs/DEMO_GUIDE.md)
 - [Requirements Traceability](docs/REQUIREMENTS_TRACEABILITY.md)
-- [Final Quality Report](docs/FINAL_QUALITY_REPORT.md)
-- [UI/UX Audit & Refinement Report](UI_UX_AUDIT_REPORT.md)
+- [Final Test & UI/UX Verification Report](FINAL_TEST_REPORT.md)
 - [Learning Memory Audit & Repair Report](LEARNING_MEMORY_AUDIT_REPORT.md)
 
 ---
@@ -197,7 +196,7 @@ npm run build
 - **Static Analysis (*Buggy Store*):** `29` findings (`AST: 2`, `Ruff: 11`, `Bandit: 11`, `Quality Engine: 5`) across `7` Python files (`148` code LOC).
 - **Security & Consent Controls:** Explicit backend `HTTP 403` enforcement verified on `/ai-analyze`, `/tests/generate`, `/test-runs/{id}/debug`, `/tests/run`, and `/verify-fix`, alongside chunked `413` ZIP upload limits, HTTPS-only GitHub imports, secret redaction, and Docker `--network none` sandbox isolation.
 - **Learning Memory Acceptance:** Verified on an isolated SQLite + `uvicorn` + Docker instance (`0 -> 3` distinct bug categories `Arithmetic Error`, `Input Validation`, `Off-by-One Error`; duplicate deduplication; failed-patch exclusion; live Groq `openai/gpt-oss-120b` cross-project retrieval at `similarity_score: 0.1861`; and persistence after backend restart). See [LEARNING_MEMORY_AUDIT_REPORT.md](LEARNING_MEMORY_AUDIT_REPORT.md).
-- **Responsive UI Audit:** Playwright verified `63` checks (`320px`–`1920px` + `1280x680` across all 7 modules) with `0` horizontal overflow, `0` WCAG AA contrast warnings, `0` console/5xx errors, and verified Markdown/JSON/print exports. See [UI_UX_AUDIT_REPORT.md](UI_UX_AUDIT_REPORT.md).
+- **Responsive UI Audit:** Playwright verified `63` checks (`320px`–`1920px` + `1280x680` across all 7 modules) with `0` horizontal overflow, `0` WCAG AA contrast warnings, `0` console/5xx errors, and verified Markdown/JSON/print exports. See [FINAL_TEST_REPORT.md](FINAL_TEST_REPORT.md).
 
 ---
 
