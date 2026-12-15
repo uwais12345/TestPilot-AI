@@ -22,8 +22,10 @@ from app.schemas.schemas import (
     LearningFeedbackRequest,
     LearningPatternResponse,
     LearningStatsResponse,
+    ProjectDeleteResponse,
     ProjectFilesResponse,
     ProjectImportRequest,
+    ProjectRenameRequest,
     ProjectResponse,
     RunnerStatusResponse,
     SourceFileResponse,
@@ -86,17 +88,40 @@ def import_github_repo(
 
 
 @router.post("/projects/demo", response_model=ProjectResponse, status_code=status.HTTP_201_CREATED)
-def load_demo_project(db: Session = Depends(get_db)) -> ProjectResponse:
-    """Create an isolated workspace copy of the built-in Buggy Store demo project."""
-    project = project_service.create_demo_project(db)
-    return ProjectResponse.model_validate(project)
+def load_demo_project(
+    reuse_existing: bool = Query(default=False, description="Reuse active demo workspace instead of duplicating"),
+    db: Session = Depends(get_db),
+) -> ProjectResponse:
+    """Create or reuse an isolated workspace copy of the built-in Buggy Store demo project."""
+    project = project_service.create_demo_project(db, reuse_existing=reuse_existing)
+    return project_service.build_project_response(db, project)
 
 
 @router.get("/projects", response_model=list[ProjectResponse])
 def list_projects(db: Session = Depends(get_db)) -> list[ProjectResponse]:
-    """List all imported projects."""
-    projects = project_service.list_projects(db)
-    return [ProjectResponse.model_validate(p) for p in projects]
+    """List all imported projects with real SQLite execution counters."""
+    return project_service.list_projects_with_stats(db)
+
+
+@router.patch("/projects/{project_id}", response_model=ProjectResponse)
+def rename_project(
+    project_id: str,
+    payload: ProjectRenameRequest,
+    db: Session = Depends(get_db),
+) -> ProjectResponse:
+    """Rename an existing project session safely."""
+    project = project_service.rename_project(db, project_id, payload.name)
+    return project_service.build_project_response(db, project)
+
+
+@router.delete("/projects/{project_id}", response_model=ProjectDeleteResponse)
+def delete_project(
+    project_id: str,
+    db: Session = Depends(get_db),
+) -> ProjectDeleteResponse:
+    """Delete a project, its persisted records, and its isolated workspace directory."""
+    project_service.delete_project(db, project_id)
+    return ProjectDeleteResponse(deleted=True, project_id=project_id)
 
 
 @router.get("/projects/{project_id}/files", response_model=ProjectFilesResponse)

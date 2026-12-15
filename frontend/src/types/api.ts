@@ -16,6 +16,13 @@ export interface Project {
   source_url: string | null;
   status: string;
   created_at: string;
+  static_findings_count?: number;
+  ai_findings_count?: number;
+  latest_test_passed?: number | null;
+  latest_test_total?: number | null;
+  latest_coverage_percentage?: number | null;
+  latest_verification_status?: string | null;
+  last_analyzed_at?: string | null;
 }
 
 export interface FileTreeNode {

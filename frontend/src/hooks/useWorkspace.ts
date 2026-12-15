@@ -105,6 +105,16 @@ export function useWorkspace() {
     }
   }, []);
 
+  const syncProjectsList = useCallback(async () => {
+    try {
+      const list = await api.listProjects();
+      setProjects(list);
+      setActiveProject((prev) => (prev ? list.find((p) => p.id === prev.id) ?? prev : null));
+    } catch {
+      // Non-fatal
+    }
+  }, []);
+
   const openFile = useCallback(async (projectId: string, filePath: string) => {
     setIsLoadingFile(true);
     setSelectedFilePath(filePath);
@@ -233,23 +243,95 @@ export function useWorkspace() {
     void refreshInitialData();
   }, [refreshInitialData]);
 
-  const handleLoadDemo = useCallback(async () => {
-    if (inFlightLocks.current.has("import")) return;
-    inFlightLocks.current.add("import");
-    setIsImporting(true);
-    setError(null);
-    try {
-      const project = await api.loadDemoProject();
-      setProjects((prev) => [project, ...prev.filter((p) => p.id !== project.id)]);
-      await loadProjectWorkspace(project);
-      notifySuccess(`Loaded "${project.name}" into an isolated workspace.`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load demo project.");
-    } finally {
-      inFlightLocks.current.delete("import");
-      setIsImporting(false);
-    }
-  }, [loadProjectWorkspace, notifySuccess]);
+  const handleLoadDemo = useCallback(
+    async (options?: { forceNew?: boolean }) => {
+      if (inFlightLocks.current.has("import")) return null;
+      inFlightLocks.current.add("import");
+      setIsImporting(true);
+      setError(null);
+      try {
+        const reuseExisting = !(options?.forceNew ?? false);
+        const alreadyExisted =
+          reuseExisting && projects.some((p) => p.source_type === "demo");
+        const project = await api.loadDemoProject(reuseExisting);
+        await syncProjectsList();
+        await loadProjectWorkspace(project);
+        notifySuccess(
+          alreadyExisted
+            ? `Opened existing demo session "${project.name}".`
+            : `Created isolated demo session "${project.name}".`
+        );
+        return project;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to load demo project.");
+        return null;
+      } finally {
+        inFlightLocks.current.delete("import");
+        setIsImporting(false);
+      }
+    },
+    [loadProjectWorkspace, notifySuccess, projects, syncProjectsList]
+  );
+
+  const handleRenameProject = useCallback(
+    async (projectId: string, newName: string) => {
+      const trimmed = newName.trim();
+      if (!trimmed || inFlightLocks.current.has(`rename-${projectId}`)) return false;
+      inFlightLocks.current.add(`rename-${projectId}`);
+      setError(null);
+      try {
+        const updated = await api.renameProject(projectId, trimmed);
+        setProjects((prev) => prev.map((p) => (p.id === projectId ? updated : p)));
+        setActiveProject((prev) => (prev?.id === projectId ? updated : prev));
+        notifySuccess(`Renamed project to "${updated.name}".`);
+        return true;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to rename project.");
+        return false;
+      } finally {
+        inFlightLocks.current.delete(`rename-${projectId}`);
+      }
+    },
+    [notifySuccess]
+  );
+
+  const handleDeleteProject = useCallback(
+    async (projectId: string) => {
+      if (inFlightLocks.current.has(`delete-${projectId}`)) return false;
+      inFlightLocks.current.add(`delete-${projectId}`);
+      setError(null);
+      try {
+        await api.deleteProject(projectId);
+        setProjects((prev) => prev.filter((p) => p.id !== projectId));
+        if (activeProject?.id === projectId) {
+          setActiveProject(null);
+          setFilesData(null);
+          setSelectedFilePath(null);
+          setOpenTabs([]);
+          setSourceFile(null);
+          setFindings([]);
+          setSummary(null);
+          setSelectedFinding(null);
+          setAiAnalysis(null);
+          setSelectedAiFinding(null);
+          setGeneratedTests([]);
+          setTestRuns([]);
+          setActiveTestRun(null);
+          setDebugAnalysis(null);
+          setFixVerification(null);
+          setQualityReport(null);
+        }
+        notifySuccess("Project and its isolated workspace deleted.");
+        return true;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to delete project.");
+        return false;
+      } finally {
+        inFlightLocks.current.delete(`delete-${projectId}`);
+      }
+    },
+    [activeProject, notifySuccess]
+  );
 
   const handleUploadZip = useCallback(
     async (file: File) => {
@@ -312,6 +394,7 @@ export function useWorkspace() {
         prev.map((p) => (p.id === activeProject.id ? { ...p, status: "analyzed" } : p))
       );
       await refreshQualityReport(activeProject.id);
+      await syncProjectsList();
       if (result.findings.length > 0) {
         const first = result.findings[0];
         setSelectedFinding(first);
@@ -344,6 +427,7 @@ export function useWorkspace() {
       setIssueMode("ai");
       await refreshLearning();
       await refreshQualityReport(activeProject.id);
+      await syncProjectsList();
       if (result.findings.length > 0) {
         const first = result.findings[0];
         setSelectedAiFinding(first);
@@ -399,6 +483,7 @@ export function useWorkspace() {
         setTestRuns((prev) => [run, ...prev]);
         setActiveTestRun(run);
         await refreshQualityReport(activeProject.id);
+        await syncProjectsList();
         notifySuccess(`Docker run finished: ${run.passed}/${run.total_tests} passed.`);
         return true;
       } catch (err) {
@@ -455,6 +540,7 @@ export function useWorkspace() {
         setTestRuns(runs);
         await refreshLearning();
         await refreshQualityReport(activeProject.id);
+        await syncProjectsList();
         notifySuccess(`Sandbox verification: ${res.verification_status}.`);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Sandbox fix verification failed.");
@@ -552,6 +638,8 @@ export function useWorkspace() {
     loadProjectWorkspace,
     openFile,
     handleLoadDemo,
+    handleRenameProject,
+    handleDeleteProject,
     handleUploadZip,
     handleImportGitHub,
     handleRunAnalysis,
@@ -563,5 +651,6 @@ export function useWorkspace() {
     handleLearningFeedback,
     handleSelectFinding,
     handleSelectAiFinding,
+    syncProjectsList,
   };
 }

@@ -6,6 +6,7 @@ import type {
   LearningStats,
   TestRunResponse,
 } from "../types/api";
+import { MetricCard, ResponsiveGrid } from "./layout";
 
 interface MetricStripProps {
   summary: AnalysisSummary | null;
@@ -38,84 +39,71 @@ export function MetricStrip({
   const covDelta = fixVerification?.coverage_delta;
 
   return (
-    <div className="no-print grid shrink-0 grid-cols-2 gap-2 border-b border-[#E4DED7] bg-[#FAF8F5] px-3 py-2 sm:grid-cols-3 lg:grid-cols-5">
-      <div className="min-w-0 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-2.5 py-1.5 shadow-card">
-        <div className="truncate text-[11px] font-medium text-[#686868]">Static Findings</div>
-        <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-1">
-          <span className="font-mono text-[14px] font-semibold text-[#242424] sm:text-[15px]">
-            {staticDone ? findings.length : "Not analysed"}
-          </span>
-          {staticDone && (
-            <span className="text-[10.5px] font-medium text-[#B42318]">
-              {criticalStatic} critical
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="min-w-0 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-2.5 py-1.5 shadow-card">
-        <div className="truncate text-[11px] font-medium text-[#686868]">AI Findings</div>
-        <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-1">
-          <span className="font-mono text-[14px] font-semibold text-[#242424] sm:text-[15px]">
-            {aiDone ? aiCount : "Not analysed"}
-          </span>
-          {aiDone && (
-            <span className="text-[10.5px] font-medium text-[#A66B12]">
-              {highAi} high/crit
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="min-w-0 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-2.5 py-1.5 shadow-card">
-        <div className="truncate text-[11px] font-medium text-[#686868]">Tests Passed</div>
-        <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-1">
-          <span className="font-mono text-[14px] font-semibold text-[#242424] sm:text-[15px]">
-            {hasRun && activeTestRun
+    <div className="no-print shrink-0 border-b border-[#E6E2DC] bg-[#FFFFFF]">
+      <ResponsiveGrid cols={5} divided>
+        <MetricCard
+          label="Static Findings"
+          value={staticDone ? findings.length : "Not analysed"}
+          supporting={
+            staticDone && criticalStatic > 0 ? (
+              <span className="text-[#B42318]">{criticalStatic} critical</span>
+            ) : undefined
+          }
+          className="py-2"
+        />
+        <MetricCard
+          label="AI Findings"
+          value={aiDone ? aiCount : "Not analysed"}
+          supporting={
+            aiDone && highAi > 0 ? (
+              <span className="text-[#B54708]">{highAi} high/crit</span>
+            ) : undefined
+          }
+          className="py-2"
+        />
+        <MetricCard
+          label="Docker Tests"
+          value={
+            hasRun && activeTestRun
               ? `${activeTestRun.passed}/${activeTestRun.total_tests}`
-              : "Not run"}
-          </span>
-          {fixVerification && newlyPassing > 0 && (
-            <span className="text-[10.5px] font-medium text-[#237A45]">
-              +{newlyPassing} fixed
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="min-w-0 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-2.5 py-1.5 shadow-card">
-        <div className="truncate text-[11px] font-medium text-[#686868]">Code Coverage</div>
-        <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-1">
-          <span className="font-mono text-[14px] font-semibold text-[#242424] sm:text-[15px]">
-            {hasRun && activeTestRun && activeTestRun.coverage_percentage !== null
+              : "Not run"
+          }
+          supporting={
+            fixVerification && newlyPassing > 0 ? (
+              <span className="text-[#15803D]">+{newlyPassing} fixed</span>
+            ) : undefined
+          }
+          className="py-2"
+        />
+        <MetricCard
+          label="Line Coverage"
+          value={
+            hasRun && activeTestRun && activeTestRun.coverage_percentage !== null
               ? `${activeTestRun.coverage_percentage.toFixed(1)}%`
-              : "Unavailable"}
-          </span>
-          {typeof covDelta === "number" && (
-            <span
-              className={`font-mono text-[10.5px] font-medium ${
-                covDelta >= 0 ? "text-[#237A45]" : "text-[#B42318]"
-              }`}
-            >
-              {covDelta >= 0 ? `+${covDelta.toFixed(1)}` : covDelta.toFixed(1)} pp
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="col-span-2 min-w-0 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-2.5 py-1.5 shadow-card sm:col-span-1">
-        <div className="truncate text-[11px] font-medium text-[#686868]">Learned Patterns</div>
-        <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-1">
-          <span className="font-mono text-[14px] font-semibold text-[#242424] sm:text-[15px]">
-            {learningStats ? learningStats.total_verified_patterns : 0}
-          </span>
-          {learningStats && learningStats.total_pattern_reuses > 0 && (
-            <span className="text-[10.5px] font-medium text-[#A34E2C]">
-              {learningStats.total_pattern_reuses} reuses
-            </span>
-          )}
-        </div>
-      </div>
+              : "Unavailable"
+          }
+          supporting={
+            typeof covDelta === "number" && covDelta !== 0 ? (
+              <span className={`font-mono ${covDelta > 0 ? "text-[#15803D]" : "text-[#B42318]"}`}>
+                {covDelta > 0 ? `+${covDelta.toFixed(1)}` : covDelta.toFixed(1)} pp
+              </span>
+            ) : undefined
+          }
+          className="py-2"
+        />
+        <MetricCard
+          label="Learned Patterns"
+          value={learningStats ? learningStats.total_verified_patterns : "Unavailable"}
+          supporting={
+            learningStats && learningStats.patterns_retrieved_in_latest_analysis > 0 ? (
+              <span className="text-[#B84A24]">
+                {learningStats.patterns_retrieved_in_latest_analysis} retrieved
+              </span>
+            ) : undefined
+          }
+          className="col-span-2 py-2 sm:col-span-1"
+        />
+      </ResponsiveGrid>
     </div>
   );
 }

@@ -1,17 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  BrainCircuit,
+  ChevronDown,
+  FolderGit2,
   FolderArchive,
-  GitBranch,
   Loader2,
   Menu,
-  MoreVertical,
+  MoreHorizontal,
   Play,
+  Plus,
+  Search,
   Sparkles,
-  Upload,
+  Wrench,
 } from "lucide-react";
 import type { AIStatusResponse, Project, RunnerStatusResponse } from "../types/api";
+import type { NavSection } from "./Sidebar";
 
 interface TopBarProps {
+  activeSection: NavSection;
   projects: Project[];
   activeProject: Project | null;
   backendStatus: "checking" | "connected" | "unavailable";
@@ -33,7 +39,24 @@ interface TopBarProps {
   onRunAiAnalysis: () => void;
 }
 
+const SECTION_LABELS: Record<NavSection, string> = {
+  overview: "Overview",
+  workspace: "Code Workspace",
+  ai_analysis: "AI Analysis",
+  test_runner: "Test Runner",
+  fix_verification: "Fix Verification",
+  learning_memory: "Learning Memory",
+  quality_reports: "Quality Reports",
+};
+
+function SourceBadge({ type }: { type: string }) {
+  if (type === "github") return <FolderGit2 className="h-3.5 w-3.5 text-[#5C5852]" />;
+  if (type === "zip") return <FolderArchive className="h-3.5 w-3.5 text-[#5C5852]" />;
+  return <Wrench className="h-3.5 w-3.5 text-[#B84A24]" />;
+}
+
 export function TopBar({
+  activeSection,
   projects,
   activeProject,
   backendStatus,
@@ -54,28 +77,26 @@ export function TopBar({
   onRunStaticAnalysis,
   onRunAiAnalysis,
 }: TopBarProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [projectFilter, setProjectFilter] = useState("");
+  const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
+  const switcherRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!menuOpen) return;
     const onDocClick = (e: MouseEvent) => {
+      if (switcherRef.current && !switcherRef.current.contains(e.target as Node)) {
+        setSwitcherOpen(false);
+      }
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
+        setActionsMenuOpen(false);
       }
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
-    };
     document.addEventListener("mousedown", onDocClick);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDocClick);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [menuOpen]);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, []);
 
-  const busy =
+  const anyBusy =
     isImporting ||
     isAnalyzing ||
     isAiAnalyzing ||
@@ -85,269 +106,271 @@ export function TopBar({
     isVerifyingFix ||
     isPipelineRunning;
 
+  const busyLabel = isPipelineRunning
+    ? "Running pipeline"
+    : isImporting
+      ? "Importing"
+      : isAnalyzing
+        ? "Scanning"
+        : isAiAnalyzing
+          ? "AI reasoning"
+          : isGeneratingTests
+            ? "Generating tests"
+            : isRunningTests
+              ? "Docker running"
+              : isDebugging
+                ? "Debugging"
+                : isVerifyingFix
+                  ? "Verifying fix"
+                  : null;
+
+  const aiReady = Boolean(aiStatus?.configured && aiStatus?.connected);
   const dockerReady = Boolean(runnerStatus?.docker_available && runnerStatus?.image_ready);
-  const groqReady = Boolean(aiStatus?.connected);
-  const allReady = backendStatus === "connected" && groqReady && dockerReady;
+  const apiReady = backendStatus === "connected";
 
-  const statusText = isPipelineRunning
-    ? "Running Pipeline"
-    : isRunningTests
-      ? "Docker Tests"
-      : isVerifyingFix
-        ? "Verifying Fix"
-        : isDebugging
-          ? "Debugging"
-          : isAiAnalyzing
-            ? "AI Analysing"
-            : isAnalyzing
-              ? "Scanning"
-              : isGeneratingTests
-                ? "Generating Tests"
-                : isImporting
-                  ? "Importing"
-                  : activeProject
-                    ? activeProject.status === "analyzed"
-                      ? "Analysed"
-                      : activeProject.status === "analysis_failed"
-                        ? "Scan Failed"
-                        : "Imported"
-                    : "Ready";
-
-  const SourceIcon =
-    activeProject?.source_type === "github"
-      ? GitBranch
-      : activeProject?.source_type === "zip"
-        ? FolderArchive
-        : Play;
+  const filteredProjects = projects.filter((p) => {
+    const q = projectFilter.trim().toLowerCase();
+    if (!q) return true;
+    return p.name.toLowerCase().includes(q) || p.source_type.toLowerCase().includes(q);
+  });
 
   return (
-    <header className="no-print shrink-0 border-b border-[#E4DED7] bg-[#FFFFFF] text-[#242424]">
-      <div className="flex h-14 items-center justify-between gap-2 px-3 md:px-4">
-        {/* Left: Hamburger on mobile + Text-only wordmark */}
-        <div className="flex min-w-0 items-center gap-2">
+    <header className="no-print relative z-30 shrink-0 border-b border-[#E6E2DC] bg-[#FFFFFF]">
+      <div className="flex h-[52px] items-center justify-between gap-2 px-3 sm:px-4">
+        {/* Left: Navigation Drawer + Wordmark + Breadcrumb Project Switcher */}
+        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
           <button
             type="button"
             onClick={onToggleMobileNav}
-            aria-label="Open navigation menu"
-            className="flex h-11 w-11 items-center justify-center rounded-[6px] text-[#242424] hover:bg-[#F4F1ED] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A34E2C] md:hidden"
+            aria-label="Toggle navigation drawer"
+            className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[6px] text-[#5C5852] hover:bg-[#F4F2EE] hover:text-[#181715] md:hidden"
           >
-            <Menu className="h-5 w-5" />
+            <Menu className="h-4.5 w-4.5" />
           </button>
-          <span className="truncate text-[18px] font-semibold tracking-tight text-[#242424] sm:text-[20px]">
-            TestPilot AI
+
+          <span className="shrink-0 text-[15px] font-semibold tracking-tight text-[#181715]">
+            TestPilot<span className="ml-1 text-[#B84A24]">AI</span>
+          </span>
+
+          <span className="hidden text-[#D6D1C9] sm:inline" aria-hidden="true">
+            /
+          </span>
+
+          {/* Linear/Vercel-inspired Project Switcher */}
+          <div className="relative min-w-0" ref={switcherRef}>
+            <button
+              type="button"
+              onClick={() => setSwitcherOpen((v) => !v)}
+              aria-expanded={switcherOpen}
+              aria-label="Switch active project"
+              className="flex min-h-[34px] max-w-[165px] sm:max-w-[230px] items-center gap-1.5 rounded-[6px] border border-transparent px-2 py-1 text-left text-[13px] font-medium text-[#181715] transition-colors hover:border-[#E6E2DC] hover:bg-[#FAF9F7]"
+            >
+              {activeProject ? (
+                <>
+                  <SourceBadge type={activeProject.source_type} />
+                  <span className="truncate">{activeProject.name}</span>
+                </>
+              ) : (
+                <span className="truncate text-[#5C5852]">Select project</span>
+              )}
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#857F77]" />
+            </button>
+
+            {switcherOpen && (
+              <div className="absolute left-0 top-full z-50 mt-1.5 w-72 rounded-[8px] border border-[#E6E2DC] bg-[#FFFFFF] shadow-popover">
+                <div className="border-b border-[#EFECE7] p-2">
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#857F77]" />
+                    <input
+                      type="search"
+                      value={projectFilter}
+                      onChange={(e) => setProjectFilter(e.target.value)}
+                      placeholder="Find project..."
+                      autoFocus
+                      className="h-8 w-full rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] pl-8 pr-2.5 text-xs text-[#181715] placeholder:text-[#857F77] focus:border-[#B84A24] focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="max-h-60 overflow-y-auto p-1">
+                  {filteredProjects.length === 0 ? (
+                    <div className="px-3 py-4 text-center text-xs text-[#857F77]">
+                      No matching projects
+                    </div>
+                  ) : (
+                    filteredProjects.map((p) => {
+                      const isCurrent = p.id === activeProject?.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            onSelectProject(p);
+                            setSwitcherOpen(false);
+                            setProjectFilter("");
+                          }}
+                          className={`flex w-full items-center justify-between gap-2 rounded-[6px] px-2.5 py-2 text-left text-xs transition-colors ${
+                            isCurrent
+                              ? "bg-[#FDF3EF] font-medium text-[#181715]"
+                              : "text-[#181715] hover:bg-[#F4F2EE]"
+                          }`}
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <SourceBadge type={p.source_type} />
+                            <span className="truncate">{p.name}</span>
+                          </div>
+                          <span className="shrink-0 font-mono text-[10.5px] text-[#857F77]">
+                            {p.status === "analyzed" ? `${p.static_findings_count ?? 0} static` : p.status}
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+                <div className="border-t border-[#EFECE7] p-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSwitcherOpen(false);
+                      onOpenImportModal();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-[6px] px-2.5 py-2 text-left text-xs font-medium text-[#B84A24] hover:bg-[#FDF3EF]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Import repository or archive
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <span className="hidden text-[#D6D1C9] lg:inline" aria-hidden="true">
+            /
+          </span>
+          <span className="hidden text-[13px] text-[#5C5852] lg:inline">
+            {SECTION_LABELS[activeSection]}
           </span>
         </div>
 
-        {/* Desktop/Tablet Center: Project Selector + Actual Status */}
-        {projects.length > 0 && (
-          <div className="hidden min-w-0 items-center gap-2 rounded-[6px] border border-[#E4DED7] bg-[#F4F1ED] px-2.5 py-1 md:flex">
-            <SourceIcon className="h-3.5 w-3.5 shrink-0 text-[#686868]" />
-            <select
-              aria-label="Active Project"
-              value={activeProject?.id ?? ""}
-              onChange={(e) => {
-                const match = projects.find((p) => p.id === e.target.value);
-                if (match) onSelectProject(match);
-              }}
-              className="max-w-[180px] truncate bg-transparent pr-1 text-[13px] font-medium text-[#242424] focus:outline-none lg:max-w-[230px]"
-            >
-              {!activeProject && <option value="">Select project...</option>}
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.source_type})
-                </option>
-              ))}
-            </select>
-            <span className="h-3.5 w-px bg-[#E4DED7]" />
-            <span className="flex shrink-0 items-center gap-1.5 text-[11.5px] font-medium text-[#686868]">
-              {busy && <Loader2 className="h-3 w-3 animate-spin text-[#A34E2C]" />}
-              {statusText}
-            </span>
-          </div>
-        )}
-
-        {/* Right: Actions */}
+        {/* Right: Telemetry, Busy State, Secondary & Primary Actions */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {busyLabel && (
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#FEDF89] bg-[#FFFAEB] px-2.5 py-0.5 text-[11px] font-medium text-[#B54708]">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              {busyLabel}
+            </span>
+          )}
+
+          {/* Compact System Health Readout */}
           <div
-            title={`Backend: ${backendStatus} | Groq AI: ${groqReady ? "connected" : "unavailable"} | Docker: ${dockerReady ? "ready" : "unavailable"}`}
-            className="hidden items-center gap-1.5 rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] px-2.5 py-1 text-[12px] font-medium text-[#686868] xl:flex"
+            className="hidden xl:flex items-center gap-2.5 rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] px-2.5 py-1 text-[11px] text-[#5C5852]"
+            title={`API: ${backendStatus} · Groq: ${aiReady ? "ready" : "unavailable"} · Docker: ${dockerReady ? "ready" : "unavailable"}`}
           >
-            <span
-              className={`h-2 w-2 rounded-full ${
-                backendStatus === "checking"
-                  ? "bg-[#A66B12]"
-                  : allReady
-                    ? "bg-[#237A45]"
-                    : backendStatus === "unavailable"
-                      ? "bg-[#B42318]"
-                      : "bg-[#A66B12]"
-              }`}
-            />
-            <span>
-              {backendStatus === "checking"
-                ? "Checking"
-                : backendStatus === "unavailable"
-                  ? "API Offline"
-                  : allReady
-                    ? "Ready"
-                    : "Partial"}
+            <span className="inline-flex items-center gap-1.5">
+              <span className={`h-1.5 w-1.5 rounded-full ${apiReady ? "bg-[#15803D]" : "bg-[#B42318]"}`} />
+              API
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className={`h-1.5 w-1.5 rounded-full ${aiReady ? "bg-[#15803D]" : "bg-[#B54708]"}`} />
+              Groq
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className={`h-1.5 w-1.5 rounded-full ${dockerReady ? "bg-[#15803D]" : "bg-[#B54708]"}`} />
+              Docker
             </span>
           </div>
 
           <button
             type="button"
             onClick={onOpenImportModal}
-            disabled={busy || backendStatus === "unavailable"}
-            className="hidden items-center gap-1.5 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-3 py-1.5 text-[13px] font-medium text-[#242424] transition-colors hover:bg-[#F4F1ED] disabled:cursor-not-allowed disabled:opacity-50 md:flex"
+            disabled={isImporting}
+            className="hidden sm:inline-flex min-h-[34px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715] transition-colors hover:bg-[#FAF9F7] disabled:opacity-50"
           >
-            <Upload className="h-3.5 w-3.5 text-[#686868]" />
+            <Plus className="h-3.5 w-3.5 text-[#5C5852]" />
             Import
           </button>
 
-          {activeProject && (
+          {activeProject ? (
             <>
               <button
                 type="button"
-                onClick={onRunStaticAnalysis}
-                disabled={busy}
-                className="hidden items-center gap-1.5 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-2.5 py-1.5 text-[13px] font-medium text-[#242424] transition-colors hover:bg-[#F4F1ED] disabled:cursor-not-allowed disabled:opacity-50 lg:flex"
+                onClick={onRunCompleteAnalysis}
+                disabled={anyBusy}
+                className="inline-flex min-h-[38px] sm:min-h-[34px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-3 sm:px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#9C3C1B] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Play className="h-3.5 w-3.5 text-[#686868]" />
-                Static Scan
+                {anyBusy ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                )}
+                <span className="hidden sm:inline">Run Pipeline</span>
+                <span className="sm:hidden">Run</span>
               </button>
 
-              <button
-                type="button"
-                onClick={onRunAiAnalysis}
-                disabled={busy || !groqReady}
-                className="hidden items-center gap-1.5 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-2.5 py-1.5 text-[13px] font-medium text-[#242424] transition-colors hover:bg-[#F4F1ED] disabled:cursor-not-allowed disabled:opacity-50 lg:flex"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-[#A34E2C]" />
-                AI Analysis
-              </button>
+              <div className="relative" ref={menuRef}>
+                <button
+                  type="button"
+                  onClick={() => setActionsMenuOpen((v) => !v)}
+                  aria-label="Run individual analysis engines"
+                  aria-expanded={actionsMenuOpen}
+                  className="flex min-h-[38px] min-w-[36px] sm:min-h-[34px] sm:min-w-[34px] items-center justify-center rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] text-[#5C5852] transition-colors hover:bg-[#FAF9F7] hover:text-[#181715]"
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </button>
+                {actionsMenuOpen && (
+                  <div className="absolute right-0 top-full z-50 mt-1.5 w-52 rounded-[8px] border border-[#E6E2DC] bg-[#FFFFFF] p-1 shadow-popover">
+                    <button
+                      type="button"
+                      disabled={anyBusy}
+                      onClick={() => {
+                        setActionsMenuOpen(false);
+                        onRunStaticAnalysis();
+                      }}
+                      className="flex min-h-[38px] w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-xs text-[#181715] hover:bg-[#F4F2EE] disabled:opacity-50"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 text-[#B84A24]" />
+                      Run Static Scan (AST/Ruff/Bandit)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={anyBusy}
+                      onClick={() => {
+                        setActionsMenuOpen(false);
+                        onRunAiAnalysis();
+                      }}
+                      className="flex min-h-[38px] w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-xs text-[#181715] hover:bg-[#F4F2EE] disabled:opacity-50"
+                    >
+                      <BrainCircuit className="h-3.5 w-3.5 text-[#B84A24]" />
+                      Run Groq AI Analysis
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isImporting}
+                      onClick={() => {
+                        setActionsMenuOpen(false);
+                        onOpenImportModal();
+                      }}
+                      className="flex min-h-[38px] w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-xs text-[#181715] hover:bg-[#F4F2EE] sm:hidden"
+                    >
+                      <Plus className="h-3.5 w-3.5 text-[#5C5852]" />
+                      Import Project
+                    </button>
+                  </div>
+                )}
+              </div>
             </>
-          )}
-
-          {/* Primary contextual action */}
-          {activeProject ? (
-            <button
-              type="button"
-              onClick={onRunCompleteAnalysis}
-              disabled={busy}
-              className="flex min-h-[44px] items-center gap-1.5 rounded-[6px] bg-[#A34E2C] px-3 py-1.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#8D4023] disabled:cursor-not-allowed disabled:opacity-50 md:min-h-0 md:text-[13px]"
-            >
-              {isPipelineRunning || busy ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Play className="h-3.5 w-3.5" />
-              )}
-              <span className="hidden sm:inline">Run Complete Analysis</span>
-              <span className="sm:hidden">Analyze</span>
-            </button>
           ) : (
             <button
               type="button"
               onClick={onOpenImportModal}
-              disabled={busy || backendStatus === "unavailable"}
-              className="flex min-h-[44px] items-center gap-1.5 rounded-[6px] bg-[#A34E2C] px-3 py-1.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#8D4023] disabled:cursor-not-allowed disabled:opacity-50 md:hidden"
+              disabled={isImporting}
+              className="inline-flex min-h-[38px] sm:min-h-[34px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#9C3C1B] disabled:opacity-50"
             >
-              <Upload className="h-3.5 w-3.5" />
-              Import
+              <Plus className="h-3.5 w-3.5" />
+              Import Project
             </button>
           )}
-
-          {/* Mobile & Tablet Overflow Menu for secondary actions */}
-          <div className="relative lg:hidden" ref={menuRef}>
-            <button
-              type="button"
-              onClick={() => setMenuOpen((v) => !v)}
-              aria-label="More actions"
-              aria-expanded={menuOpen}
-              className="flex h-11 w-11 items-center justify-center rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] text-[#242424] hover:bg-[#F4F1ED] md:h-8 md:w-8"
-            >
-              <MoreVertical className="h-4 w-4" />
-            </button>
-            {menuOpen && (
-              <div className="absolute right-0 z-40 mt-1.5 w-52 rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] py-1 shadow-modal text-xs">
-                <button
-                  type="button"
-                  disabled={busy || backendStatus === "unavailable"}
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onOpenImportModal();
-                  }}
-                  className="flex min-h-[44px] w-full items-center gap-2 px-3 text-left font-medium text-[#242424] hover:bg-[#F4F1ED] disabled:opacity-50 md:hidden"
-                >
-                  <Upload className="h-3.5 w-3.5 text-[#686868]" />
-                  Import Project
-                </button>
-                {activeProject && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        setMenuOpen(false);
-                        onRunStaticAnalysis();
-                      }}
-                      className="flex min-h-[44px] w-full items-center gap-2 px-3 text-left font-medium text-[#242424] hover:bg-[#F4F1ED] disabled:opacity-50 md:min-h-[36px]"
-                    >
-                      <Play className="h-3.5 w-3.5 text-[#686868]" />
-                      Run Static Scan
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy || !groqReady}
-                      onClick={() => {
-                        setMenuOpen(false);
-                        onRunAiAnalysis();
-                      }}
-                      className="flex min-h-[44px] w-full items-center gap-2 px-3 text-left font-medium text-[#242424] hover:bg-[#F4F1ED] disabled:opacity-50 md:min-h-[36px]"
-                    >
-                      <Sparkles className="h-3.5 w-3.5 text-[#A34E2C]" />
-                      Run AI Analysis
-                    </button>
-                  </>
-                )}
-                <div className="mt-1 border-t border-[#E4DED7] px-3 py-2 text-[11px] text-[#686868]">
-                  <div>API: {backendStatus}</div>
-                  <div>Groq: {groqReady ? "Connected" : "Unavailable"}</div>
-                  <div>Docker: {dockerReady ? "Ready" : "Unavailable"}</div>
-                </div>
-              </div>
-            )}
-          </div>
         </div>
       </div>
-
-      {/* Mobile Secondary Row: Active Project Selector */}
-      {projects.length > 0 && (
-        <div className="flex items-center justify-between gap-2 border-t border-[#E4DED7] bg-[#FAF8F5] px-3 py-1.5 md:hidden">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            <SourceIcon className="h-3.5 w-3.5 shrink-0 text-[#686868]" />
-            <select
-              aria-label="Select Active Project"
-              value={activeProject?.id ?? ""}
-              onChange={(e) => {
-                const match = projects.find((p) => p.id === e.target.value);
-                if (match) onSelectProject(match);
-              }}
-              className="w-full min-w-0 truncate bg-transparent text-xs font-medium text-[#242424] focus:outline-none"
-            >
-              {!activeProject && <option value="">Select project...</option>}
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.source_type})
-                </option>
-              ))}
-            </select>
-          </div>
-          <span className="shrink-0 text-[11px] font-medium text-[#686868]">
-            {busy && <Loader2 className="mr-1 inline h-3 w-3 animate-spin text-[#A34E2C]" />}
-            {statusText}
-          </span>
-        </div>
-      )}
     </header>
   );
 }

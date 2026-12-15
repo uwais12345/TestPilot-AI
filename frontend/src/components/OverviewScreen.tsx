@@ -1,16 +1,24 @@
 import { useMemo, useState } from "react";
 import {
   ArrowRight,
-  CheckCircle2,
+  ArrowUpDown,
+  Check,
   ChevronDown,
   ChevronRight,
-  Circle,
   FolderArchive,
+  FolderGit2,
+  FolderOpen,
+  FolderPlus,
+  LayoutGrid,
+  List,
+  Loader2,
+  Pencil,
   Play,
-  Search,
+  Plus,
   ShieldCheck,
+  Trash2,
   Upload,
-  X,
+  Wrench,
 } from "lucide-react";
 import type {
   AIAnalysisRunResponse,
@@ -23,7 +31,17 @@ import type {
   ProjectFilesResponse,
   TestRunResponse,
 } from "../types/api";
-import { SEVERITY_ORDER, SEVERITY_STYLES } from "../utils/severity";
+import {
+  ActionToolbar,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  MetricCard,
+  PageContainer,
+  PageHeader,
+  ResponsiveGrid,
+  SectionCard,
+} from "./layout";
 
 interface OverviewScreenProps {
   projects: Project[];
@@ -39,7 +57,11 @@ interface OverviewScreenProps {
   isLoadingWorkspace: boolean;
   isImporting: boolean;
   backendUnavailable: boolean;
-  onLoadDemo: () => void;
+  onLoadDemo: (options?: { forceNew?: boolean }) => Promise<unknown>;
+  onUploadZip: (file: File) => Promise<boolean>;
+  onImportGitHub: (url: string) => Promise<boolean>;
+  onRenameProject: (projectId: string, name: string) => Promise<boolean>;
+  onDeleteProject: (projectId: string) => Promise<boolean>;
   onOpenImportModal: () => void;
   onSelectProject: (project: Project) => void;
   onRunCompleteAnalysis: () => void;
@@ -48,6 +70,36 @@ interface OverviewScreenProps {
   onNavigateFixVerification: () => void;
   onNavigateLearning: () => void;
   onNavigateReports: () => void;
+}
+
+type SortKey = "newest" | "oldest" | "name" | "findings" | "status";
+type SourceFilter = "all" | "github" | "zip" | "demo";
+type OnboardTab = "github" | "zip" | "demo";
+
+const MAX_ZIP_BYTES = 10 * 1024 * 1024;
+const GITHUB_HTTPS_PATTERN = /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\.git)?\/?$/;
+
+function SourceIcon({ type, className = "h-3.5 w-3.5" }: { type: string; className?: string }) {
+  if (type === "github") return <FolderGit2 className={`${className} text-[#5C5852]`} />;
+  if (type === "zip") return <FolderArchive className={`${className} text-[#5C5852]`} />;
+  return <Wrench className={`${className} text-[#B84A24]`} />;
+}
+
+function StatusPill({ status }: { status: string }) {
+  const norm = status.toLowerCase();
+  const style =
+    norm === "analyzed"
+      ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+      : norm === "analysis_failed"
+        ? "border-[#FECDCA] bg-[#FEF3F2] text-[#B42318]"
+        : "border-[#E6E2DC] bg-[#FAF9F7] text-[#5C5852]";
+  const label =
+    norm === "analyzed" ? "Analyzed" : norm === "analysis_failed" ? "Scan failed" : "Imported";
+  return (
+    <span className={`inline-flex items-center rounded-[5px] border px-1.5 py-0.5 text-[10.5px] font-medium ${style}`}>
+      {label}
+    </span>
+  );
 }
 
 export function OverviewScreen({
@@ -65,6 +117,10 @@ export function OverviewScreen({
   isImporting,
   backendUnavailable,
   onLoadDemo,
+  onUploadZip,
+  onImportGitHub,
+  onRenameProject,
+  onDeleteProject,
   onOpenImportModal,
   onSelectProject,
   onRunCompleteAnalysis,
@@ -74,425 +130,923 @@ export function OverviewScreen({
   onNavigateLearning,
   onNavigateReports,
 }: OverviewScreenProps) {
+  const [onboardTab, setOnboardTab] = useState<OnboardTab>("github");
+  const [onboardExpanded, setOnboardExpanded] = useState(projects.length === 0);
+  const [repoUrl, setRepoUrl] = useState("");
+  const [zipFile, setZipFile] = useState<File | null>(null);
+  const [dragActive, setDragActive] = useState(false);
+  const [onboardError, setOnboardError] = useState<string | null>(null);
+
   const [projectSearch, setProjectSearch] = useState("");
-  const [activityExpanded, setActivityExpanded] = useState(false);
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
+  const [sortBy, setSortBy] = useState<SortKey>("newest");
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
+
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
+  const [confirmDeleteProject, setConfirmDeleteProject] = useState<Project | null>(null);
+  const [confirmNewDemoModal, setConfirmNewDemoModal] = useState(false);
+  const [isMutatingProject, setIsMutatingProject] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
+
+  const existingDemos = useMemo(
+    () => projects.filter((p) => p.source_type === "demo"),
+    [projects]
+  );
 
   const filteredProjects = useMemo(() => {
     const q = projectSearch.trim().toLowerCase();
-    if (!q) return projects;
-    return projects.filter(
-      (p) => p.name.toLowerCase().includes(q) || p.source_type.toLowerCase().includes(q)
-    );
-  }, [projects, projectSearch]);
-
-  // Focused onboarding state when no project is currently selected
-  if (!activeProject) {
-    return (
-      <div className="min-h-0 flex-1 overflow-y-auto bg-[#FAF8F5] p-4 sm:p-6">
-        <div className="mx-auto max-w-4xl space-y-5">
-          <section className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-5 shadow-card sm:p-6">
-            <h1 className="text-[22px] font-semibold tracking-tight text-[#242424]">
-              Inspect a Python Codebase
-            </h1>
-            <p className="mt-1.5 max-w-2xl text-[13.5px] leading-relaxed text-[#686868]">
-              Import a ZIP archive, clone a public GitHub repository, or load the built-in{" "}
-              <strong className="font-semibold text-[#242424]">Buggy Store</strong> project to run
-              static analysis, AI reasoning, and isolated Docker test verification.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2.5">
-              <button
-                type="button"
-                disabled={isImporting || backendUnavailable}
-                onClick={onLoadDemo}
-                className="flex min-h-[44px] items-center gap-2 rounded-[6px] bg-[#A34E2C] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#8D4023] disabled:opacity-50"
-              >
-                <Play className="h-4 w-4" />
-                Load Demo Project
-              </button>
-              <button
-                type="button"
-                disabled={isImporting || backendUnavailable}
-                onClick={onOpenImportModal}
-                className="flex min-h-[44px] items-center gap-2 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-4 py-2 text-[13px] font-medium text-[#242424] hover:bg-[#F4F1ED] disabled:opacity-50"
-              >
-                <Upload className="h-4 w-4 text-[#686868]" />
-                Import Project
-              </button>
-              <button
-                type="button"
-                onClick={onNavigateLearning}
-                className="flex min-h-[44px] items-center gap-2 rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] px-4 py-2 text-[13px] font-medium text-[#242424] hover:bg-[#F4F1ED]"
-              >
-                Learning Memory ({learningStats?.total_verified_patterns ?? 0})
-              </button>
-            </div>
-          </section>
-
-          {projects.length > 0 && (
-            <section className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card sm:p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4DED7] pb-3">
-                <h2 className="text-[16px] font-semibold text-[#242424]">
-                  Existing Projects ({projects.length})
-                </h2>
-                <div className="relative w-full sm:w-60">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#686868]" />
-                  <input
-                    type="text"
-                    value={projectSearch}
-                    onChange={(e) => setProjectSearch(e.target.value)}
-                    placeholder="Filter projects..."
-                    aria-label="Filter projects"
-                    className="w-full rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] py-1.5 pl-8 pr-7 text-xs text-[#242424] focus:border-[#A34E2C] focus:outline-none"
-                  />
-                  {projectSearch && (
-                    <button
-                      type="button"
-                      onClick={() => setProjectSearch("")}
-                      aria-label="Clear filter"
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-[#686868] hover:text-[#242424]"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-              <div className="mt-2 max-h-72 overflow-y-auto divide-y divide-[#E4DED7]">
-                {filteredProjects.map((proj) => (
-                  <button
-                    key={proj.id}
-                    type="button"
-                    onClick={() => onSelectProject(proj)}
-                    className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-[6px] px-2.5 py-2.5 text-left hover:bg-[#FAF8F5]"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-[13.5px] font-semibold text-[#242424]">
-                          {proj.name}
-                        </span>
-                        <span className="rounded border border-[#E4DED7] bg-[#FAF8F5] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#686868]">
-                          {proj.source_type}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-[11.5px] text-[#686868]">
-                        {new Date(proj.created_at).toLocaleString()} · {proj.status}
-                      </p>
-                    </div>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-[#A34E2C]" />
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
-        </div>
-      </div>
-    );
-  }
+    const list = projects.filter((p) => {
+      if (sourceFilter !== "all" && p.source_type !== sourceFilter) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.source_type.toLowerCase().includes(q) ||
+        p.status.toLowerCase().includes(q) ||
+        (p.source_url ?? "").toLowerCase().includes(q)
+      );
+    });
+    return [...list].sort((a, b) => {
+      if (sortBy === "newest") return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      if (sortBy === "oldest") return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+      if (sortBy === "name") return a.name.localeCompare(b.name);
+      if (sortBy === "findings") {
+        const totalB = (b.static_findings_count ?? 0) + (b.ai_findings_count ?? 0);
+        const totalA = (a.static_findings_count ?? 0) + (a.ai_findings_count ?? 0);
+        return totalB - totalA;
+      }
+      return a.status.localeCompare(b.status);
+    });
+  }, [projects, projectSearch, sourceFilter, sortBy]);
 
   const staticDone = summary?.status === "completed";
   const aiDone = aiAnalysis?.status === "completed";
-  const hasTestsRun = Boolean(activeTestRun);
-  const failedCount = activeTestRun ? activeTestRun.failed + activeTestRun.errors : 0;
+  const testsGenerated = generatedTests.length > 0;
+  const testsExecuted = Boolean(activeTestRun);
+  const fixVerified = Boolean(fixVerification);
 
-  let nextActionLabel = "Run Complete Analysis";
-  let nextActionDetail =
-    "Static analysis has not completed yet. Run the analysis pipeline to parse symbols, scan defects, and build reports.";
-  let nextActionHandler = onRunCompleteAnalysis;
+  const nextStep = useMemo(() => {
+    if (!activeProject) {
+      return {
+        label: "Import or load a project",
+        actionLabel: "Import Project",
+        onClick: onOpenImportModal,
+      };
+    }
+    if (!staticDone || !aiDone || !testsGenerated || !testsExecuted) {
+      return {
+        label: !staticDone
+          ? "Static code & security scan pending"
+          : !aiDone
+            ? "Groq AI defect reasoning pending"
+            : !testsGenerated
+              ? "Pytest suite generation pending"
+              : "Isolated Docker execution pending",
+        actionLabel: "Run Complete Pipeline",
+        onClick: onRunCompleteAnalysis,
+      };
+    }
+    if ((activeTestRun?.failed ?? 0) + (activeTestRun?.errors ?? 0) > 0 && !fixVerified) {
+      return {
+        label: `${activeTestRun?.failed ?? 0} failing test(s) ready for sandbox fix verification`,
+        actionLabel: "Open Fix Verification",
+        onClick: onNavigateFixVerification,
+      };
+    }
+    return {
+      label: "All inspection & verification stages complete",
+      actionLabel: "Open Quality Reports",
+      onClick: onNavigateReports,
+    };
+  }, [
+    activeProject,
+    activeTestRun,
+    aiDone,
+    fixVerified,
+    onNavigateFixVerification,
+    onNavigateReports,
+    onOpenImportModal,
+    onRunCompleteAnalysis,
+    staticDone,
+    testsExecuted,
+    testsGenerated,
+  ]);
 
-  if (staticDone && !aiDone) {
-    nextActionLabel = "Run AI Analysis";
-    nextActionDetail =
-      "Static scan is complete. Proceed with AI reasoning and behaviour-driven test generation.";
-    nextActionHandler = onRunCompleteAnalysis;
-  } else if (staticDone && aiDone && !hasTestsRun) {
-    nextActionLabel = "Run Tests in Docker";
-    nextActionDetail =
-      "Generated tests and developer tests are ready for isolated Docker execution.";
-    nextActionHandler = onNavigateTestRunner;
-  } else if (hasTestsRun && failedCount > 0 && !fixVerification) {
-    nextActionLabel = "Debug & Verify Fix";
-    nextActionDetail = `${failedCount} failing test(s) observed in Docker. Generate debug fixes and verify safely in sandbox.`;
-    nextActionHandler = onNavigateFixVerification;
-  } else if (fixVerification || hasTestsRun) {
-    nextActionLabel = "View Quality Report";
-    nextActionDetail =
-      "Analysis, test execution, and verification evidence are ready for review and export.";
-    nextActionHandler = onNavigateReports;
-  }
+  const handleGitHubSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = repoUrl.trim();
+    if (!GITHUB_HTTPS_PATTERN.test(trimmed)) {
+      setOnboardError("Use a valid public HTTPS URL (https://github.com/owner/repo).");
+      return;
+    }
+    setOnboardError(null);
+    const ok = await onImportGitHub(trimmed);
+    if (ok) {
+      setRepoUrl("");
+      onNavigateWorkspace();
+    }
+  };
 
-  const workflowStages = [
-    { label: "Project Imported", done: true },
-    { label: "Static Analysis & AST Parsing", done: staticDone },
-    { label: "AI Defect & Security Reasoning", done: aiDone },
-    { label: "Behaviour-Driven Test Generation", done: generatedTests.length > 0 },
-    { label: "Docker Sandbox Execution", done: hasTestsRun },
-    { label: "Sandbox Fix Verification", done: Boolean(fixVerification) },
-  ];
-  const nextStage = workflowStages.find((s) => !s.done)?.label ?? "All Stages Executed";
+  const handleZipSelect = (file: File | null) => {
+    setOnboardError(null);
+    if (!file) {
+      setZipFile(null);
+      return;
+    }
+    if (!file.name.toLowerCase().endsWith(".zip")) {
+      setOnboardError("Only .zip archives containing Python projects are accepted.");
+      setZipFile(null);
+      return;
+    }
+    if (file.size > MAX_ZIP_BYTES) {
+      setOnboardError("Archive exceeds the 10 MB size limit.");
+      setZipFile(null);
+      return;
+    }
+    setZipFile(file);
+  };
+
+  const handleZipSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!zipFile || isImporting) return;
+    setOnboardError(null);
+    const ok = await onUploadZip(zipFile);
+    if (ok) {
+      setZipFile(null);
+      onNavigateWorkspace();
+    }
+  };
+
+  const handleDemoLaunch = async (forceNew = false) => {
+    setOnboardError(null);
+    const proj = await onLoadDemo({ forceNew });
+    if (proj) {
+      onNavigateWorkspace();
+    }
+  };
+
+  const submitRename = async (projectId: string) => {
+    const trimmed = renameDraft.trim();
+    if (!trimmed) return;
+    setIsMutatingProject(true);
+    const ok = await onRenameProject(projectId, trimmed);
+    setIsMutatingProject(false);
+    if (ok) {
+      setRenamingId(null);
+      setRenameDraft("");
+    }
+  };
+
+  const executeDelete = async () => {
+    if (!confirmDeleteProject) return;
+    setIsMutatingProject(true);
+    const ok = await onDeleteProject(confirmDeleteProject.id);
+    setIsMutatingProject(false);
+    if (ok) {
+      setConfirmDeleteProject(null);
+    }
+  };
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-[#FAF8F5] p-4 sm:p-5">
-      <div className="mx-auto max-w-6xl space-y-4">
-        {/* Contextual Next Action Card */}
-        <section className="flex flex-col justify-between gap-4 rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card sm:flex-row sm:items-center sm:p-5">
-          <div className="min-w-0 max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-[20px] font-semibold tracking-tight text-[#242424] sm:text-[22px]">
-                {activeProject.name}
-              </h1>
-              <span className="rounded-[6px] border border-[#E4DED7] bg-[#F4F1ED] px-2 py-0.5 font-mono text-[11px] uppercase text-[#686868]">
-                {activeProject.source_type} · {activeProject.status}
-              </span>
-            </div>
-            <p className="mt-1 text-[13px] text-[#686868]">{nextActionDetail}</p>
-            <p className="mt-1.5 text-[11.5px] font-medium text-[#A34E2C]">
-              Next incomplete stage: {nextStage}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={nextActionHandler}
-            disabled={isLoadingWorkspace}
-            className="flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-[6px] bg-[#A34E2C] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#8D4023] disabled:opacity-50"
-          >
-            <Play className="h-3.5 w-3.5" />
-            {nextActionLabel}
-          </button>
-        </section>
-
-        {/* Loading Skeleton during project switch */}
-        {isLoadingWorkspace ? (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-28 animate-pulse rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4"
-              />
-            ))}
-          </div>
-        ) : (
-          <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card">
-              <div className="text-[12px] font-semibold text-[#686868]">Source Footprint</div>
-              <div className="mt-1.5 font-mono text-[18px] font-semibold text-[#242424]">
-                {filesData?.python_files ?? summary?.measured_metrics.total_python_files ?? 0} Python
-                files
-              </div>
-              <div className="mt-1 text-[12px] text-[#686868]">
-                {staticDone && summary
-                  ? `${summary.measured_metrics.code_lines} code LOC · ${summary.measured_metrics.total_functions} functions`
-                  : `${filesData?.total_files ?? 0} total files indexed`}
-              </div>
-            </div>
-
-            <div className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card">
-              <div className="flex items-center justify-between text-[12px] font-semibold text-[#686868]">
-                <span>Static Findings</span>
+    <>
+      <PageContainer
+        header={
+          <PageHeader
+            title={activeProject ? activeProject.name : "Python Quality Engineering Workspace"}
+            badge={activeProject ? <StatusPill status={activeProject.status} /> : undefined}
+            description={
+              activeProject
+                ? `${filesData ? `${filesData.python_files} Python files` : "Workspace active"}${
+                    summary?.measured_metrics ? ` · ${summary.measured_metrics.code_lines} code lines` : ""
+                  } · Isolated read-only analysis`
+                : "Import a public GitHub repository, upload a ZIP archive, or inspect the Buggy Store reference project."
+            }
+            actions={
+              <>
+                {activeProject && (
+                  <button
+                    type="button"
+                    onClick={onNavigateWorkspace}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-medium text-[#181715] transition-colors hover:bg-[#F4F2EE]"
+                  >
+                    Open Code Workspace
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={onNavigateWorkspace}
-                  className="text-[11.5px] font-medium text-[#A34E2C] hover:underline"
+                  disabled={backendUnavailable || isImporting}
+                  onClick={nextStep.onClick}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#9C3C1B] disabled:opacity-50"
                 >
-                  Open Code →
+                  {nextStep.actionLabel}
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </button>
-              </div>
-              <div className="mt-1.5 font-mono text-[18px] font-semibold text-[#242424]">
-                {staticDone ? `${findings.length} detected` : "Not analysed"}
-              </div>
-              <div className="mt-2 flex flex-wrap gap-1">
-                {staticDone &&
-                  SEVERITY_ORDER.map((sev) => {
-                    const count = summary?.severity_counts[sev] ?? 0;
-                    if (count === 0) return null;
-                    return (
+              </>
+            }
+          />
+        }
+      >
+        {/* Active Project Status & Pipeline Strip */}
+        {activeProject &&
+          (isLoadingWorkspace ? (
+            <LoadingState variant="cards" />
+          ) : (
+            <SectionCard
+              title={<span className="text-xs font-medium text-[#5C5852]">Next step: <strong className="text-[#181715]">{nextStep.label}</strong></span>}
+              headerRight={
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  {[
+                    { label: "Static", done: staticDone },
+                    { label: "AI", done: aiDone },
+                    { label: "Tests", done: testsGenerated },
+                    { label: "Docker", done: testsExecuted },
+                    { label: "Verified", done: fixVerified },
+                  ].map((st) => (
+                    <span
+                      key={st.label}
+                      className={`inline-flex items-center gap-1 rounded-[5px] border px-2 py-0.5 font-medium ${
+                        st.done
+                          ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                          : "border-[#E6E2DC] bg-[#FAF9F7] text-[#857F77]"
+                      }`}
+                    >
                       <span
-                        key={sev}
-                        className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${SEVERITY_STYLES[sev].badge}`}
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          st.done ? "bg-[#15803D]" : "bg-[#D6D1C9]"
+                        }`}
+                      />
+                      {st.label}
+                    </span>
+                  ))}
+                </div>
+              }
+              footer={
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setActivityOpen((v) => !v)}
+                    className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#5C5852] hover:text-[#181715]"
+                  >
+                    {activityOpen ? (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    )}
+                    Recent Project Activity &amp; Execution State
+                  </button>
+                  {activityOpen && (
+                    <div className="mt-2 grid grid-cols-1 gap-2 pt-1 text-[11.5px] text-[#5C5852] sm:grid-cols-3">
+                      <div>
+                        <span className="font-medium text-[#181715]">Static Engine:</span>{" "}
+                        {staticDone
+                          ? `Completed (${findings.length} findings)`
+                          : summary?.status === "failed"
+                            ? "Failed"
+                            : "Not started"}
+                      </div>
+                      <div>
+                        <span className="font-medium text-[#181715]">Groq AI:</span>{" "}
+                        {aiDone
+                          ? `${aiAnalysis?.model_used} (${aiAnalysis?.findings.length ?? 0} findings)`
+                          : "Not started"}
+                      </div>
+                      <div>
+                        <span className="font-medium text-[#181715]">Sandbox Verification:</span>{" "}
+                        {fixVerification ? fixVerification.verification_status : "Not started"}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              }
+              flush
+            >
+              <ResponsiveGrid cols={5} divided>
+                <MetricCard
+                  label="Static Findings"
+                  value={staticDone ? findings.length : "Not analysed"}
+                  onClick={onNavigateWorkspace}
+                />
+                <MetricCard
+                  label="AI Findings"
+                  value={aiDone ? aiAnalysis?.findings.length ?? 0 : "Not analysed"}
+                  onClick={onNavigateWorkspace}
+                />
+                <MetricCard
+                  label="Test Execution"
+                  value={
+                    activeTestRun ? `${activeTestRun.passed}/${activeTestRun.total_tests}` : "Not run"
+                  }
+                  onClick={onNavigateTestRunner}
+                />
+                <MetricCard
+                  label="Line Coverage"
+                  value={
+                    activeTestRun && activeTestRun.coverage_percentage !== null
+                      ? `${activeTestRun.coverage_percentage.toFixed(1)}%`
+                      : "Unavailable"
+                  }
+                  tone="accent"
+                  onClick={onNavigateTestRunner}
+                />
+                <MetricCard
+                  label="Learning Patterns"
+                  value={learningStats ? learningStats.total_verified_patterns : 0}
+                  onClick={onNavigateLearning}
+                  className="col-span-2 sm:col-span-1"
+                />
+              </ResponsiveGrid>
+            </SectionCard>
+          ))}
+
+        {/* Integrated Source Onboarding Section */}
+        <SectionCard
+          title="New Analysis Session"
+          description="Imported repositories and archives stay read-only inside isolated workspaces."
+          headerRight={
+            projects.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setOnboardExpanded((v) => !v)}
+                className="inline-flex min-h-[32px] items-center gap-1 rounded-[6px] border border-[#E6E2DC] px-2.5 py-1 text-[11.5px] font-medium text-[#5C5852] hover:bg-[#FAF9F7] hover:text-[#181715]"
+              >
+                {onboardExpanded ? "Hide import options" : "Import repository / ZIP"}
+                {onboardExpanded ? (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5" />
+                )}
+              </button>
+            ) : undefined
+          }
+          flush={!(onboardExpanded || projects.length === 0)}
+        >
+          {(onboardExpanded || projects.length === 0) && (
+            <div className="space-y-4">
+              <div className="inline-flex w-full sm:w-auto rounded-[7px] border border-[#E6E2DC] bg-[#F4F2EE] p-1 gap-1">
+                {(
+                  [
+                    { id: "github", label: "GitHub Repository", icon: FolderGit2 },
+                    { id: "zip", label: "ZIP Upload", icon: FolderArchive },
+                    { id: "demo", label: "Demo Project", icon: Play },
+                  ] as const
+                ).map((t) => {
+                  const Icon = t.icon;
+                  const active = onboardTab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        setOnboardTab(t.id);
+                        setOnboardError(null);
+                      }}
+                      className={`flex flex-1 sm:flex-initial min-h-[36px] items-center justify-center gap-1.5 rounded-[5px] px-3 py-1.5 text-xs font-medium transition-colors ${
+                        active
+                          ? "bg-[#FFFFFF] text-[#181715] shadow-card"
+                          : "text-[#5C5852] hover:text-[#181715]"
+                      }`}
+                    >
+                      <Icon className={`h-3.5 w-3.5 ${active ? "text-[#B84A24]" : ""}`} />
+                      <span>{t.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {onboardError && <ErrorState message={onboardError} />}
+
+              {onboardTab === "github" && (
+                <form onSubmit={handleGitHubSubmit} className="space-y-3">
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      type="url"
+                      value={repoUrl}
+                      disabled={isImporting || backendUnavailable}
+                      onChange={(e) => {
+                        setRepoUrl(e.target.value);
+                        if (onboardError) setOnboardError(null);
+                      }}
+                      placeholder="https://github.com/owner/repository"
+                      aria-label="Public GitHub HTTPS repository URL"
+                      className="min-h-[40px] flex-1 rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] px-3 font-mono text-xs text-[#181715] placeholder:text-[#857F77] focus:border-[#B84A24] focus:bg-[#FFFFFF] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!repoUrl.trim() || isImporting || backendUnavailable}
+                      className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#9C3C1B] disabled:opacity-50"
+                    >
+                      {isImporting ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <FolderGit2 className="h-3.5 w-3.5" />
+                      )}
+                      Clone Repository
+                    </button>
+                  </div>
+                  <p className="flex items-center gap-1.5 text-[11px] text-[#857F77]">
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#15803D]" />
+                    Restricted to public <code className="font-mono text-[#5C5852]">https://github.com/</code> URLs with git hooks, filters, and submodules disabled.
+                  </p>
+                </form>
+              )}
+
+              {onboardTab === "zip" && (
+                <form onSubmit={handleZipSubmit} className="space-y-3">
+                  <label
+                    htmlFor="overview-zip-input"
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragActive(true);
+                    }}
+                    onDragLeave={() => setDragActive(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDragActive(false);
+                      handleZipSelect(e.dataTransfer.files?.[0] ?? null);
+                    }}
+                    className={`flex cursor-pointer flex-col items-center justify-center rounded-[8px] border border-dashed px-4 py-6 text-center transition-colors ${
+                      dragActive
+                        ? "border-[#B84A24] bg-[#FDF3EF]"
+                        : "border-[#D6D1C9] bg-[#FAF9F7] hover:border-[#B84A24]/60"
+                    }`}
+                  >
+                    <Upload className="h-5 w-5 text-[#B84A24]" />
+                    <span className="mt-2 text-xs font-medium text-[#181715]">
+                      {zipFile ? zipFile.name : "Drop a Python .zip archive here or click to browse"}
+                    </span>
+                    <span className="mt-1 text-[11px] text-[#857F77]">
+                      {zipFile
+                        ? `${(zipFile.size / 1024).toFixed(1)} KB selected`
+                        : "Supports .py, requirements.txt, pyproject.toml · Max 10 MB · Traversal & symlinks blocked"}
+                    </span>
+                    <input
+                      id="overview-zip-input"
+                      type="file"
+                      accept=".zip,application/zip"
+                      disabled={isImporting || backendUnavailable}
+                      onChange={(e) => handleZipSelect(e.target.files?.[0] ?? null)}
+                      className="sr-only"
+                    />
+                  </label>
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={!zipFile || isImporting || backendUnavailable}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-2 text-xs font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
+                    >
+                      {isImporting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      Upload &amp; Inspect ZIP
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {onboardTab === "demo" && (
+                <div className="flex flex-col gap-4 rounded-[8px] border border-[#EFECE7] bg-[#FAF9F7] p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-[#181715]">
+                      Buggy Store — Built-in Defective Python Application
+                    </div>
+                    <p className="mt-1 text-[11.5px] leading-relaxed text-[#5C5852]">
+                      Pre-seeded e-commerce project with unused imports, undefined variables, incorrect discount math, edge-case exceptions, duplicated logic, hardcoded dummy credentials, and failing baseline tests.
+                    </p>
+                    {existingDemos.length > 0 && (
+                      <p className="mt-1.5 text-[11px] font-medium text-[#B84A24]">
+                        {existingDemos.length} existing demo session{existingDemos.length > 1 ? "s" : ""} found — opening existing avoids accidental duplicates.
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isImporting || backendUnavailable}
+                      onClick={() => void handleDemoLaunch(false)}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-2 text-xs font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
+                    >
+                      {isImporting ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                      )}
+                      {existingDemos.length > 0 ? "Open Existing Demo" : "Load Demo Project"}
+                    </button>
+                    {existingDemos.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={isImporting || backendUnavailable}
+                        onClick={() => setConfirmNewDemoModal(true)}
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-2 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE] disabled:opacity-50"
                       >
-                        {sev}: {count}
-                      </span>
-                    );
-                  })}
-              </div>
-            </div>
-
-            <div className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card">
-              <div className="text-[12px] font-semibold text-[#686868]">AI Findings (Separate)</div>
-              <div className="mt-1.5 font-mono text-[18px] font-semibold text-[#242424]">
-                {aiDone && aiAnalysis ? `${aiAnalysis.findings.length} detected` : "Not analysed"}
-              </div>
-              <div className="mt-1 text-[12px] text-[#686868]">
-                {aiDone && aiAnalysis
-                  ? `${aiAnalysis.model_used} · ${aiAnalysis.prompt_tokens + aiAnalysis.completion_tokens} tok`
-                  : "Requires source-sharing consent"}
-              </div>
-            </div>
-
-            <div className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card">
-              <div className="text-[12px] font-semibold text-[#686868]">Docker &amp; Sandbox</div>
-              <div className="mt-1.5 font-mono text-[18px] font-semibold text-[#242424]">
-                {activeTestRun
-                  ? `${activeTestRun.passed}/${activeTestRun.total_tests} passed`
-                  : "Not executed"}
-              </div>
-              <div className="mt-1 text-[12px] text-[#686868]">
-                {activeTestRun
-                  ? `Coverage: ${
-                      activeTestRun.coverage_percentage !== null
-                        ? `${activeTestRun.coverage_percentage.toFixed(1)}%`
-                        : "Unavailable"
-                    }`
-                  : "Permission-gated sandbox"}
-              </div>
-              {fixVerification && (
-                <div className="mt-1 flex items-center gap-1 text-[11.5px] font-medium text-[#237A45]">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  {fixVerification.verification_status}
+                        <Plus className="h-3.5 w-3.5 text-[#5C5852]" />
+                        New Session
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
-          </section>
-        )}
+          )}
+        </SectionCard>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {/* Dynamic Workflow Progress + Collapsible Activity */}
-          <section className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card lg:col-span-5">
-            <h2 className="border-b border-[#E4DED7] pb-2 text-[15px] font-semibold text-[#242424]">
-              Workflow Progress
-            </h2>
-            <ul className="mt-3 space-y-2 text-[13px]">
-              {workflowStages.map((st) => (
-                <li key={st.label} className="flex items-center justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-2 text-[#242424]">
-                    {st.done ? (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[#237A45]" />
-                    ) : (
-                      <Circle className="h-4 w-4 shrink-0 text-[#E4DED7]" />
-                    )}
-                    <span className="truncate">{st.label}</span>
-                  </span>
-                  <span
-                    className={`shrink-0 text-[11px] font-medium ${
-                      st.done ? "text-[#237A45]" : "text-[#686868]"
-                    }`}
-                  >
-                    {st.done ? "Done" : "Pending"}
-                  </span>
-                </li>
-              ))}
-            </ul>
+        {/* Projects List / Grid Explorer */}
+        {projects.length === 0 ? (
+          <EmptyState
+            icon={FolderPlus}
+            title="No projects imported yet"
+            description="Choose GitHub Repository, ZIP Upload, or Demo Project above to start inspecting Python code, static security rules, and automated tests."
+            action={{
+              label: "Open Demo Project",
+              icon: Play,
+              disabled: backendUnavailable || isImporting,
+              onClick: () => void handleDemoLaunch(false),
+            }}
+            secondaryAction={{
+              label: "Import Modal",
+              disabled: backendUnavailable || isImporting,
+              onClick: onOpenImportModal,
+            }}
+          />
+        ) : (
+          <SectionCard
+            title={
+              <span className="flex items-center gap-2">
+                Projects
+                <span className="rounded-full bg-[#F4F2EE] px-2 py-0.5 font-mono text-[11px] font-medium text-[#5C5852]">
+                  {filteredProjects.length}
+                </span>
+              </span>
+            }
+            flush
+          >
+            <div className="border-b border-[#EFECE7] px-4 py-2.5">
+              <ActionToolbar
+                embedded
+                searchValue={projectSearch}
+                onSearchChange={setProjectSearch}
+                searchPlaceholder="Filter projects by name, source, or status..."
+                searchAriaLabel="Filter projects"
+                rightSlot={
+                  <>
+                    <select
+                      value={sourceFilter}
+                      onChange={(e) => setSourceFilter(e.target.value as SourceFilter)}
+                      aria-label="Filter by source type"
+                      className="min-h-[36px] rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 text-xs text-[#181715] focus:border-[#B84A24] focus:outline-none"
+                    >
+                      <option value="all">All sources</option>
+                      <option value="github">GitHub</option>
+                      <option value="zip">ZIP</option>
+                      <option value="demo">Demo</option>
+                    </select>
 
-            {summary && summary.logs.length > 0 && (
-              <div className="mt-4 border-t border-[#E4DED7] pt-3">
-                <button
-                  type="button"
-                  onClick={() => setActivityExpanded((v) => !v)}
-                  className="flex w-full items-center justify-between text-left text-[12px] font-semibold text-[#242424] hover:text-[#A34E2C]"
-                >
-                  <span>Recent Analysis Activity ({summary.logs.length})</span>
-                  {activityExpanded ? (
-                    <ChevronDown className="h-4 w-4" />
-                  ) : (
-                    <ChevronRight className="h-4 w-4" />
-                  )}
-                </button>
-                {activityExpanded && (
-                  <div className="mt-2 max-h-36 overflow-y-auto space-y-1 rounded border border-[#E4DED7] bg-[#FAF8F5] p-2 font-mono text-[11px] text-[#686868]">
-                    {summary.logs.slice(-8).map((log, idx) => (
-                      <div key={idx} className="break-words">
-                        [{log.stage}] {log.message}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
+                    <div className="inline-flex items-center rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-2">
+                      <ArrowUpDown className="h-3 w-3 text-[#857F77]" />
+                      <select
+                        value={sortBy}
+                        onChange={(e) => setSortBy(e.target.value as SortKey)}
+                        aria-label="Sort projects"
+                        className="min-h-[34px] bg-transparent pl-1.5 pr-1 text-xs text-[#181715] focus:outline-none"
+                      >
+                        <option value="newest">Newest</option>
+                        <option value="oldest">Oldest</option>
+                        <option value="name">Name (A–Z)</option>
+                        <option value="findings">Most findings</option>
+                        <option value="status">Status</option>
+                      </select>
+                    </div>
 
-          {/* Searchable, Scrollable Imported Projects List */}
-          <section className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card lg:col-span-7">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4DED7] pb-2.5">
-              <div className="flex items-center gap-2">
-                <h2 className="text-[15px] font-semibold text-[#242424]">
-                  Projects ({projects.length})
-                </h2>
-                <button
-                  type="button"
-                  disabled={isImporting || backendUnavailable}
-                  onClick={onLoadDemo}
-                  className="flex items-center gap-1 rounded border border-[#E4DED7] bg-[#FAF8F5] px-2 py-0.5 text-[11px] font-medium text-[#242424] hover:bg-[#F4F1ED] disabled:opacity-50"
-                >
-                  <FolderArchive className="h-3 w-3 text-[#A34E2C]" />
-                  + New Demo Copy
-                </button>
-              </div>
-              <div className="relative w-full sm:w-52">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-[#686868]" />
-                <input
-                  type="text"
-                  value={projectSearch}
-                  onChange={(e) => setProjectSearch(e.target.value)}
-                  placeholder="Search projects..."
-                  aria-label="Search imported projects"
-                  className="w-full rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] py-1 pl-7 pr-6 text-xs text-[#242424] focus:border-[#A34E2C] focus:outline-none"
-                />
-                {projectSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setProjectSearch("")}
-                    aria-label="Clear project search"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[#686868] hover:text-[#242424]"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                )}
-              </div>
+                    <div className="inline-flex rounded-[6px] border border-[#E6E2DC] bg-[#F4F2EE] p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setViewMode("list")}
+                        aria-label="List view"
+                        aria-pressed={viewMode === "list"}
+                        className={`flex min-h-[28px] min-w-[28px] items-center justify-center rounded-[5px] ${
+                          viewMode === "list"
+                            ? "bg-[#FFFFFF] text-[#181715] shadow-card"
+                            : "text-[#857F77] hover:text-[#181715]"
+                        }`}
+                      >
+                        <List className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setViewMode("grid")}
+                        aria-label="Grid view"
+                        aria-pressed={viewMode === "grid"}
+                        className={`flex min-h-[28px] min-w-[28px] items-center justify-center rounded-[5px] ${
+                          viewMode === "grid"
+                            ? "bg-[#FFFFFF] text-[#181715] shadow-card"
+                            : "text-[#857F77] hover:text-[#181715]"
+                        }`}
+                      >
+                        <LayoutGrid className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </>
+                }
+              />
             </div>
 
-            <div className="mt-2 max-h-64 overflow-y-auto divide-y divide-[#E4DED7]">
-              {filteredProjects.length === 0 ? (
-                <p className="py-6 text-center text-xs text-[#686868]">
-                  No projects match "{projectSearch}".
-                </p>
-              ) : (
-                filteredProjects.map((proj) => {
-                  const selected = activeProject.id === proj.id;
+            {filteredProjects.length === 0 ? (
+              <div className="px-6 py-10 text-center text-xs text-[#857F77]">
+                No projects match your active search or source filter.
+              </div>
+            ) : viewMode === "list" ? (
+              <div className="divide-y divide-[#EFECE7] max-h-[420px] overflow-y-auto">
+                {filteredProjects.map((proj) => {
+                  const isSelected = activeProject?.id === proj.id;
+                  const isRenaming = renamingId === proj.id;
                   return (
-                    <button
+                    <div
                       key={proj.id}
-                      type="button"
-                      onClick={() => onSelectProject(proj)}
-                      className={`flex min-h-[44px] w-full items-center justify-between gap-3 rounded-[6px] px-2.5 py-2 text-left transition-colors ${
-                        selected ? "bg-[#F4F1ED]" : "hover:bg-[#FAF8F5]"
+                      className={`flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between transition-colors ${
+                        isSelected ? "bg-[#FDF3EF]/60" : "hover:bg-[#FAF9F7]"
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate text-[13px] font-semibold text-[#242424]">
-                            {proj.name}
-                          </span>
-                          <span className="rounded border border-[#E4DED7] bg-[#FAF8F5] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[#686868]">
-                            {proj.source_type}
-                          </span>
-                          {selected && (
-                            <span className="rounded bg-[#A34E2C] px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                              Active
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 text-[11px] text-[#686868]">
-                          {new Date(proj.created_at).toLocaleString()} · {proj.status}
-                        </p>
+                      <div className="min-w-0 flex-1">
+                        {isRenaming ? (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <input
+                              type="text"
+                              value={renameDraft}
+                              maxLength={120}
+                              autoFocus
+                              onChange={(e) => setRenameDraft(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") void submitRename(proj.id);
+                                if (e.key === "Escape") setRenamingId(null);
+                              }}
+                              aria-label="New project name"
+                              className="min-h-[34px] w-full sm:w-64 rounded-[6px] border border-[#B84A24] bg-[#FFFFFF] px-2.5 text-xs font-medium text-[#181715] focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              disabled={isMutatingProject || !renameDraft.trim()}
+                              onClick={() => void submitRename(proj.id)}
+                              className="inline-flex min-h-[34px] items-center gap-1 rounded-[6px] bg-[#B84A24] px-2.5 text-[11px] font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
+                            >
+                              <Check className="h-3 w-3" />
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setRenamingId(null)}
+                              className="inline-flex min-h-[34px] items-center rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 text-[11px] text-[#5C5852] hover:bg-[#F4F2EE]"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <SourceIcon type={proj.source_type} />
+                              <button
+                                type="button"
+                                onClick={() => onSelectProject(proj)}
+                                className="truncate text-left text-[13px] font-semibold text-[#181715] hover:text-[#B84A24]"
+                              >
+                                {proj.name}
+                              </button>
+                              <StatusPill status={proj.status} />
+                              {isSelected && (
+                                <span className="rounded-[5px] border border-[#F4D0C2] bg-[#FDF3EF] px-1.5 py-0.5 text-[10px] font-medium text-[#B84A24]">
+                                  Active
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#857F77]">
+                              <span className="font-mono uppercase">{proj.source_type}</span>
+                              <span>{new Date(proj.created_at).toLocaleString()}</span>
+                              {proj.status === "analyzed" && (
+                                <span className="font-mono text-[#5C5852]">
+                                  {proj.static_findings_count ?? 0} static ·{" "}
+                                  {proj.ai_findings_count ?? 0} AI
+                                </span>
+                              )}
+                              {proj.latest_test_total !== null && proj.latest_test_total !== undefined && (
+                                <span className="font-mono text-[#5C5852]">
+                                  Tests {proj.latest_test_passed ?? 0}/{proj.latest_test_total}
+                                  {proj.latest_coverage_percentage !== null &&
+                                  proj.latest_coverage_percentage !== undefined
+                                    ? ` · ${proj.latest_coverage_percentage.toFixed(1)}% cov`
+                                    : ""}
+                                </span>
+                              )}
+                            </div>
+                          </>
+                        )}
                       </div>
-                      <ArrowRight className="h-4 w-4 shrink-0 text-[#A34E2C]" />
-                    </button>
+
+                      {!isRenaming && (
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onSelectProject(proj)}
+                            className="inline-flex min-h-[36px] items-center gap-1 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 py-1 text-[11.5px] font-medium text-[#181715] hover:border-[#B84A24] hover:text-[#B84A24]"
+                          >
+                            <FolderOpen className="h-3.5 w-3.5" />
+                            Open
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRenamingId(proj.id);
+                              setRenameDraft(proj.name);
+                            }}
+                            aria-label={`Rename ${proj.name}`}
+                            className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] text-[#5C5852] hover:bg-[#F4F2EE] hover:text-[#181715]"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteProject(proj)}
+                            aria-label={`Delete ${proj.name}`}
+                            className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] text-[#5C5852] hover:border-[#FECDCA] hover:bg-[#FEF3F2] hover:text-[#B42318]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   );
-                })
-              )}
+                })}
+              </div>
+            ) : (
+              <div className="max-h-[460px] overflow-y-auto p-4">
+                <ResponsiveGrid cols={3}>
+                  {filteredProjects.map((proj) => {
+                    const isSelected = activeProject?.id === proj.id;
+                    return (
+                      <article
+                        key={proj.id}
+                        className={`flex h-full flex-col justify-between rounded-[8px] border p-3.5 transition-colors ${
+                          isSelected
+                            ? "border-[#B84A24] bg-[#FDF3EF]/40"
+                            : "border-[#E6E2DC] bg-[#FAF9F7]/50 hover:bg-[#FFFFFF]"
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <SourceIcon type={proj.source_type} />
+                              <button
+                                type="button"
+                                onClick={() => onSelectProject(proj)}
+                                className="truncate text-left text-[13px] font-semibold text-[#181715] hover:text-[#B84A24]"
+                              >
+                                {proj.name}
+                              </button>
+                            </div>
+                            <StatusPill status={proj.status} />
+                          </div>
+                          <div className="mt-2 space-y-1 text-[11px] text-[#5C5852]">
+                            <div className="font-mono text-[#857F77]">
+                              {new Date(proj.created_at).toLocaleDateString()} · {proj.source_type}
+                            </div>
+                            <div className="font-mono">
+                              {proj.status === "analyzed"
+                                ? `${proj.static_findings_count ?? 0} static · ${proj.ai_findings_count ?? 0} AI findings`
+                                : "Static & AI scan pending"}
+                            </div>
+                            {proj.latest_test_total !== null && proj.latest_test_total !== undefined && (
+                              <div className="font-mono">
+                                Tests {proj.latest_test_passed ?? 0}/{proj.latest_test_total}
+                                {proj.latest_coverage_percentage !== null &&
+                                proj.latest_coverage_percentage !== undefined
+                                  ? ` · ${proj.latest_coverage_percentage.toFixed(1)}% cov`
+                                  : ""}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex items-center justify-between border-t border-[#EFECE7] pt-2.5">
+                          <button
+                            type="button"
+                            onClick={() => onSelectProject(proj)}
+                            className="inline-flex min-h-[32px] items-center gap-1 text-xs font-medium text-[#B84A24] hover:underline"
+                          >
+                            Open Workspace
+                            <ArrowRight className="h-3 w-3" />
+                          </button>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setViewMode("list");
+                                setRenamingId(proj.id);
+                                setRenameDraft(proj.name);
+                              }}
+                              aria-label={`Rename ${proj.name}`}
+                              className="flex min-h-[32px] min-w-[32px] items-center justify-center rounded text-[#5C5852] hover:bg-[#F4F2EE]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteProject(proj)}
+                              aria-label={`Delete ${proj.name}`}
+                              className="flex min-h-[32px] min-w-[32px] items-center justify-center rounded text-[#5C5852] hover:bg-[#FEF3F2] hover:text-[#B42318]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </ResponsiveGrid>
+              </div>
+            )}
+          </SectionCard>
+        )}
+      </PageContainer>
+
+      {confirmDeleteProject && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#181715]/40 p-4 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-project-title"
+        >
+          <div className="w-full max-w-md rounded-[8px] border border-[#E6E2DC] bg-[#FFFFFF] p-5 shadow-modal">
+            <h3 id="delete-project-title" className="text-sm font-semibold text-[#181715]">
+              Delete project session?
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-[#5C5852]">
+              This permanently removes <strong>{confirmDeleteProject.name}</strong>, all persisted SQLite findings, AI runs, test executions, and its isolated workspace directory. Verified patterns in global Learning Memory are preserved.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={isMutatingProject}
+                onClick={() => setConfirmDeleteProject(null)}
+                className="min-h-[36px] rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isMutatingProject}
+                onClick={() => void executeDelete()}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] bg-[#B42318] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#911C13] disabled:opacity-50"
+              >
+                {isMutatingProject && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Delete Project
+              </button>
             </div>
-          </section>
+          </div>
         </div>
-      </div>
-    </div>
+      )}
+
+      {confirmNewDemoModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#181715]/40 p-4 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="new-demo-title"
+        >
+          <div className="w-full max-w-md rounded-[8px] border border-[#E6E2DC] bg-[#FFFFFF] p-5 shadow-modal">
+            <h3 id="new-demo-title" className="text-sm font-semibold text-[#181715]">
+              Create independent Buggy Store session?
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-[#5C5852]">
+              An existing Buggy Store demo workspace already exists. Opening it prevents duplicate sessions, while creating a new independent session clones a fresh isolated copy.
+            </p>
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmNewDemoModal(false)}
+                className="min-h-[36px] rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmNewDemoModal(false);
+                  void handleDemoLaunch(false);
+                }}
+                className="min-h-[36px] rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] px-3 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE]"
+              >
+                Open Existing Demo
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmNewDemoModal(false);
+                  void handleDemoLaunch(true);
+                }}
+                className="min-h-[36px] rounded-[6px] bg-[#B84A24] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#9C3C1B]"
+              >
+                Create Fresh Session
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

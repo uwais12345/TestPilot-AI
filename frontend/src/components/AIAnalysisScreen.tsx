@@ -1,14 +1,16 @@
 import { useMemo, useState } from "react";
 import {
-  AlertTriangle,
+  BrainCircuit,
+  Check,
   ChevronDown,
   ChevronRight,
   Code2,
+  Copy,
   Database,
+  FolderOpen,
   Loader2,
-  Search,
+  ShieldCheck,
   Sparkles,
-  X,
 } from "lucide-react";
 import type {
   AIAnalysisRunResponse,
@@ -19,6 +21,15 @@ import type {
   SeverityLevel,
 } from "../types/api";
 import { SEVERITY_ORDER, SEVERITY_STYLES } from "../utils/severity";
+import {
+  ActionToolbar,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageContainer,
+  PageHeader,
+  SectionCard,
+} from "./layout";
 
 interface AIAnalysisScreenProps {
   project: Project | null;
@@ -27,6 +38,7 @@ interface AIAnalysisScreenProps {
   isAiAnalyzing: boolean;
   onRequestAiAnalysis: () => void;
   onInspectFindingInCode: (finding: AIFinding) => void;
+  onNavigateOverview: () => void;
 }
 
 const ISSUE_TYPES: Array<"All" | AIFindingIssueType> = [
@@ -46,12 +58,15 @@ export function AIAnalysisScreen({
   isAiAnalyzing,
   onRequestAiAnalysis,
   onInspectFindingInCode,
+  onNavigateOverview,
 }: AIAnalysisScreenProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [severityFilter, setSeverityFilter] = useState<"All" | SeverityLevel>("All");
   const [typeFilter, setTypeFilter] = useState<"All" | AIFindingIssueType>("All");
-  const [expandedPatches, setExpandedPatches] = useState<Set<string>>(new Set());
-  const [expandedDetails, setExpandedDetails] = useState<Set<string>>(new Set());
+  const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
+  const [mobileExpandedIds, setMobileExpandedIds] = useState<Set<string>>(new Set());
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [showPatterns, setShowPatterns] = useState(false);
 
   const findings = aiAnalysis?.findings ?? [];
 
@@ -72,348 +87,420 @@ export function AIAnalysisScreen({
     });
   }, [findings, searchQuery, severityFilter, typeFilter]);
 
-  const togglePatch = (id: string) => {
-    setExpandedPatches((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const toggleDetails = (id: string) => {
-    setExpandedDetails((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
+  const activeFinding =
+    filteredFindings.find((f) => f.id === selectedFindingId) ?? filteredFindings[0] ?? null;
 
   if (!project) {
     return (
-      <div className="flex flex-1 items-center justify-center bg-[#FAF8F5] p-6 text-center text-sm text-[#686868]">
-        Import or load a project from Overview to run Groq AI defect reasoning.
-      </div>
+      <PageContainer
+        header={
+          <PageHeader
+            title="AI Defect & Security Reasoning"
+            description="Semantic reasoning across redacted Python modules with Groq structured JSON."
+          />
+        }
+      >
+        <EmptyState
+          icon={BrainCircuit}
+          title="No project selected"
+          description="Import a Python repository, upload a ZIP archive, or load the Buggy Store demo project to start Groq AI defect analysis."
+          action={{
+            label: "Go to Overview",
+            icon: FolderOpen,
+            onClick: onNavigateOverview,
+          }}
+        />
+      </PageContainer>
     );
   }
 
   const aiReady = Boolean(aiStatus?.configured && aiStatus?.connected);
+  const retrievedPatterns = aiAnalysis?.retrieved_patterns ?? [];
+  const tokenTotal = (aiAnalysis?.prompt_tokens ?? 0) + (aiAnalysis?.completion_tokens ?? 0);
+
+  const copyPatch = async (id: string, patch: string) => {
+    try {
+      await navigator.clipboard.writeText(patch);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 1800);
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
+  const toggleMobileExpand = (id: string) => {
+    setMobileExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const notices = (
+    <>
+      {!aiReady && (
+        <ErrorState
+          tone="warning"
+          message={`Groq AI unavailable: ${aiStatus?.error || "Check GROQ_API_KEY configuration in backend/.env."}`}
+        />
+      )}
+      {isAiAnalyzing && (
+        <LoadingState
+          variant="cards"
+          message="Running structured Groq reasoning across redacted modules (automatic backoff handles 8,000 TPM rate limits)..."
+        />
+      )}
+      {aiAnalysis?.summary_text && (
+        <SectionCard flush>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs">
+            <p className="min-w-0 flex-1 leading-relaxed text-[#5C5852]">
+              <strong className="font-medium text-[#181715]">Summary:</strong> {aiAnalysis.summary_text}
+            </p>
+            {retrievedPatterns.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowPatterns((v) => !v)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-[5px] border border-[#E6E2DC] bg-[#FAF9F7] px-2.5 py-1 text-[11px] font-medium text-[#181715] hover:bg-[#F4F2EE]"
+              >
+                <Database className="h-3 w-3 text-[#B84A24]" />
+                {retrievedPatterns.length} memory hint{retrievedPatterns.length > 1 ? "s" : ""}
+                {showPatterns ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+              </button>
+            )}
+          </div>
+          {showPatterns && retrievedPatterns.length > 0 && (
+            <div className="border-t border-[#EFECE7] bg-[#FAF9F7] px-4 py-2.5 text-[11.5px]">
+              <div className="mb-1.5 font-medium text-[#181715]">
+                Advisory TF-IDF Memory Patterns Retrieved (non-authoritative)
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {retrievedPatterns.map((rp) => (
+                  <span
+                    key={rp.id}
+                    className="rounded border border-[#E6E2DC] bg-[#FFFFFF] px-2 py-1 text-[#5C5852]"
+                  >
+                    <strong className="text-[#181715]">{rp.category}</strong> ·{" "}
+                    <span className="font-mono text-[#B84A24]">{rp.similarity_score.toFixed(2)}</span> ·{" "}
+                    {rp.pattern}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </SectionCard>
+      )}
+    </>
+  );
+
+  const header = (
+    <PageHeader
+      title="AI Defect & Security Reasoning"
+      badge={
+        aiAnalysis?.model_used ? (
+          <span className="rounded-[5px] border border-[#E6E2DC] bg-[#FAF9F7] px-2 py-0.5 font-mono text-[11px] font-medium text-[#5C5852]">
+            {aiAnalysis.model_used}
+          </span>
+        ) : undefined
+      }
+      meta={
+        <>
+          <span className="inline-flex items-center gap-1">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#15803D]" />
+            Secrets redacted before Groq request · Explicit consent enforced
+          </span>
+          {aiAnalysis && (
+            <span className="font-mono text-[#857F77]">
+              {findings.length} findings · {tokenTotal.toLocaleString()} tokens
+            </span>
+          )}
+        </>
+      }
+      actions={
+        <button
+          type="button"
+          disabled={isAiAnalyzing || !aiReady}
+          onClick={onRequestAiAnalysis}
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#9C3C1B] disabled:opacity-50"
+        >
+          {isAiAnalyzing ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Sparkles className="h-3.5 w-3.5" />
+          )}
+          {isAiAnalyzing ? "Reasoning..." : aiAnalysis ? "Re-run AI Scan" : "Run AI Analysis"}
+        </button>
+      }
+    />
+  );
+
+  if (!aiAnalysis) {
+    return (
+      <PageContainer header={header} notices={!aiReady ? notices : undefined}>
+        {isAiAnalyzing ? (
+          <LoadingState
+            variant="split"
+            message="Running structured Groq reasoning across redacted modules (automatic backoff handles 8,000 TPM rate limits)..."
+          />
+        ) : (
+          <EmptyState
+            icon={BrainCircuit}
+            title="No AI analysis executed yet"
+            description="Static analysis already checks AST structure, Ruff rules, and Bandit security patterns. Run Groq AI reasoning to diagnose multi-line logic bugs, edge cases, and validation gaps."
+            action={{
+              label: "Consent & Start AI Analysis",
+              icon: Sparkles,
+              disabled: !aiReady || isAiAnalyzing,
+              onClick: onRequestAiAnalysis,
+            }}
+          />
+        )}
+      </PageContainer>
+    );
+  }
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-[#FAF8F5] p-4 sm:p-6">
-      <div className="mx-auto max-w-5xl space-y-4">
-        <section className="flex flex-col justify-between gap-4 rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card sm:flex-row sm:items-center sm:p-5">
-          <div className="min-w-0">
-            <h1 className="text-[20px] font-semibold text-[#242424] sm:text-[22px]">AI Analysis</h1>
-            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#686868]">
-              <span>
-                Model:{" "}
-                <code className="font-mono font-semibold text-[#A34E2C]">
-                  {aiAnalysis?.model_used ?? aiStatus?.primary_model ?? "openai/gpt-oss-120b"}
-                </code>
-              </span>
-              {aiAnalysis?.fallback_used && (
-                <span className="rounded border border-[#FDE68A] bg-[#FFFBEB] px-1.5 py-0.5 text-[10px] font-semibold text-[#A66B12]">
-                  Fallback used
-                </span>
-              )}
-              {aiAnalysis && aiAnalysis.ai_analysis_id && (
-                <span>
-                  Latency: <strong className="text-[#242424]">{aiAnalysis.latency_ms} ms</strong> ·
-                  Tokens:{" "}
-                  <strong className="text-[#242424]">
-                    {aiAnalysis.prompt_tokens + aiAnalysis.completion_tokens}
-                  </strong>
-                </span>
-              )}
-            </p>
-            <p className="mt-1 text-[11px] text-[#686868]">
-              Requires explicit source-sharing consent; automated redaction masks credentials prior
-              to requests.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            disabled={isAiAnalyzing || !aiReady}
-            onClick={onRequestAiAnalysis}
-            className="flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-[6px] bg-[#A34E2C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#8D4023] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isAiAnalyzing ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="h-4 w-4" />
-            )}
-            {isAiAnalyzing ? "Analysing with Groq..." : "Run AI Analysis"}
-          </button>
-        </section>
-
-        {isAiAnalyzing && (
-          <div className="space-y-3 rounded-[8px] border border-[#FDE68A] bg-[#FFFBEB] p-4 text-xs text-[#A66B12]">
-            <div className="flex items-center gap-2 font-semibold">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Analysing source files and prioritized security findings with Groq...
-            </div>
-            <p className="text-[11px]">
-              Automatic Retry-After backoff handles 8,000 TPM rate limits cleanly. Previous
-              persisted findings remain safe if a request is aborted.
-            </p>
-            <div className="space-y-2 pt-1">
-              <div className="h-16 animate-pulse rounded bg-[#FFFFFF]/70" />
-              <div className="h-16 animate-pulse rounded bg-[#FFFFFF]/70" />
-            </div>
-          </div>
-        )}
-
-        {!aiReady && aiStatus?.error && (
-          <div className="flex items-start gap-2 rounded-[8px] border border-[#FECACA] bg-[#FEF2F2] p-4 text-xs text-[#B42318]">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <div>
-              <div className="font-semibold">Groq Provider Unavailable</div>
-              <p className="mt-0.5">{aiStatus.error}</p>
-            </div>
-          </div>
-        )}
-
-        {aiAnalysis?.retrieved_patterns && aiAnalysis.retrieved_patterns.length > 0 && (
-          <section className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#686868]">
-              <Database className="h-3.5 w-3.5 text-[#A34E2C]" />
-              Retrieved Advisory Patterns ({aiAnalysis.retrieved_patterns.length})
-            </div>
-            <div className="mt-2.5 grid grid-cols-1 gap-2 md:grid-cols-3">
-              {aiAnalysis.retrieved_patterns.map((pat) => (
-                <div
-                  key={pat.id}
-                  className="rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-2.5 text-xs"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-[#242424]">{pat.category}</span>
-                    <span className="font-mono text-[11px] font-semibold text-[#237A45]">
-                      sim {pat.similarity_score.toFixed(3)}
-                    </span>
-                  </div>
-                  <p className="mt-1 line-clamp-2 text-[11.5px] text-[#686868]">{pat.pattern}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {aiAnalysis && aiAnalysis.status === "completed" ? (
+    <PageContainer header={header} notices={notices} fullHeight>
+      <ActionToolbar
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Filter AI findings by title, file, or root cause..."
+        searchAriaLabel="Filter AI findings"
+        rightSlot={
           <>
-            <section className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card sm:p-5">
-              <h2 className="text-[15px] font-semibold text-[#242424]">Reasoning Summary</h2>
-              <p className="mt-1.5 whitespace-pre-wrap text-[13.5px] leading-relaxed text-[#242424]">
-                {aiAnalysis.summary_text || "No narrative summary returned."}
-              </p>
-            </section>
+            <select
+              value={severityFilter}
+              onChange={(e) => setSeverityFilter(e.target.value as "All" | SeverityLevel)}
+              aria-label="Filter by severity"
+              className="min-h-[36px] rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 text-xs text-[#181715] focus:border-[#B84A24] focus:outline-none"
+            >
+              <option value="All">All severities ({findings.length})</option>
+              {SEVERITY_ORDER.map((sev) => (
+                <option key={sev} value={sev}>
+                  {sev}
+                </option>
+              ))}
+            </select>
 
-            {/* Search & Filters */}
-            <section className="flex flex-col gap-2.5 rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-3.5 shadow-card sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#686868]" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search findings by title, file, or root cause..."
-                  aria-label="Search AI findings"
-                  className="w-full rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] py-2 pl-8 pr-8 text-xs text-[#242424] focus:border-[#A34E2C] focus:outline-none"
-                />
-                {searchQuery && (
+            <select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value as "All" | AIFindingIssueType)}
+              aria-label="Filter by issue type"
+              className="min-h-[36px] rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 text-xs text-[#181715] focus:border-[#B84A24] focus:outline-none"
+            >
+              {ISSUE_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t === "All" ? "All types" : t}
+                </option>
+              ))}
+            </select>
+          </>
+        }
+      />
+
+      {filteredFindings.length === 0 ? (
+        <EmptyState
+          compact
+          icon={BrainCircuit}
+          title="No AI findings match your filters"
+          description="Clear search or severity filters to inspect all findings returned by Groq."
+          action={{
+            label: "Reset Filters",
+            onClick: () => {
+              setSearchQuery("");
+              setSeverityFilter("All");
+              setTypeFilter("All");
+            },
+          }}
+        />
+      ) : (
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="min-h-0 overflow-y-auto rounded-[8px] border border-[#E6E2DC] bg-[#FFFFFF] divide-y divide-[#EFECE7] shadow-card lg:col-span-5">
+            {filteredFindings.map((f) => {
+              const isSelected = activeFinding?.id === f.id;
+              const mobileOpen = mobileExpandedIds.has(f.id);
+              const style = SEVERITY_STYLES[f.severity];
+              return (
+                <div key={f.id}>
                   <button
                     type="button"
-                    onClick={() => setSearchQuery("")}
-                    aria-label="Clear AI findings search"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#686868] hover:text-[#242424]"
+                    onClick={() => {
+                      setSelectedFindingId(f.id);
+                      toggleMobileExpand(f.id);
+                    }}
+                    className={`flex w-full items-start gap-2.5 px-3.5 py-3 text-left transition-colors ${
+                      isSelected ? "lg:bg-[#FDF3EF]" : "hover:bg-[#FAF9F7]"
+                    }`}
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${style.dot}`} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-[12.5px] font-semibold text-[#181715] leading-snug">
+                          {f.title}
+                        </span>
+                        <span
+                          className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium ${style.badge}`}
+                        >
+                          {f.severity}
+                        </span>
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#857F77]">
+                        <span className="truncate font-mono text-[#5C5852]">
+                          {f.file_path}:{f.line_number}
+                        </span>
+                        <span>·</span>
+                        <span>{f.issue_type}</span>
+                        <span>·</span>
+                        <span className={f.linked_finding_id ? "text-[#15803D]" : "text-[#B54708]"}>
+                          {f.linked_finding_id ? "Static Linked" : "AI Hypothesis"}
+                        </span>
+                      </div>
+                    </div>
                   </button>
+
+                  {mobileOpen && (
+                    <div className="border-t border-[#EFECE7] bg-[#FAF9F7] px-3.5 py-3 text-xs space-y-2.5 lg:hidden">
+                      <div>
+                        <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+                          Root Cause
+                        </div>
+                        <p className="mt-0.5 leading-relaxed text-[#181715]">{f.root_cause}</p>
+                      </div>
+                      <div>
+                        <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+                          Suggested Correction
+                        </div>
+                        <p className="mt-0.5 leading-relaxed text-[#15803D]">{f.fix_suggestion}</p>
+                      </div>
+                      {f.suggested_patch && (
+                        <pre className="overflow-x-auto rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] p-2.5 font-mono text-[11px] text-[#181715]">
+                          {f.suggested_patch}
+                        </pre>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onInspectFindingInCode(f)}
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715]"
+                      >
+                        <Code2 className="h-3.5 w-3.5 text-[#B84A24]" />
+                        Open in Code Workspace
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {activeFinding && (
+            <div className="hidden lg:flex lg:col-span-7 min-h-0 flex-col overflow-y-auto rounded-[8px] border border-[#E6E2DC] bg-[#FFFFFF] shadow-card">
+              <div className="flex items-start justify-between gap-3 border-b border-[#EFECE7] px-5 py-4">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`rounded border px-2 py-0.5 text-[10.5px] font-semibold ${
+                        SEVERITY_STYLES[activeFinding.severity].badge
+                      }`}
+                    >
+                      {activeFinding.severity}
+                    </span>
+                    <span className="rounded border border-[#E6E2DC] bg-[#FAF9F7] px-2 py-0.5 text-[10.5px] font-medium text-[#5C5852]">
+                      {activeFinding.issue_type}
+                    </span>
+                    <span
+                      className={`rounded border px-2 py-0.5 text-[10.5px] font-medium ${
+                        activeFinding.linked_finding_id
+                          ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                          : "border-[#FEDF89] bg-[#FFFAEB] text-[#B54708]"
+                      }`}
+                    >
+                      {activeFinding.linked_finding_id
+                        ? "Linked to Static Defect"
+                        : "AI Hypothesis (Unverified)"}
+                    </span>
+                    <span className="font-mono text-[11px] text-[#857F77]">
+                      Confidence: {activeFinding.confidence}
+                    </span>
+                  </div>
+                  <h2 className="mt-2 text-[15px] font-semibold text-[#181715]">
+                    {activeFinding.title}
+                  </h2>
+                  <div className="mt-0.5 font-mono text-[11.5px] text-[#B84A24]">
+                    {activeFinding.file_path}:{activeFinding.line_number}
+                    {activeFinding.end_line && activeFinding.end_line !== activeFinding.line_number
+                      ? `–${activeFinding.end_line}`
+                      : ""}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onInspectFindingInCode(activeFinding)}
+                  className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715] hover:border-[#B84A24] hover:text-[#B84A24]"
+                >
+                  <Code2 className="h-3.5 w-3.5" />
+                  Inspect Code
+                </button>
+              </div>
+
+              <div className="space-y-4 p-5 text-xs">
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#857F77]">
+                    Root Cause Analysis
+                  </div>
+                  <p className="mt-1.5 leading-relaxed text-[#181715]">{activeFinding.root_cause}</p>
+                </div>
+
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#857F77]">
+                    Observed / Potential Impact
+                  </div>
+                  <p className="mt-1.5 leading-relaxed text-[#5C5852]">{activeFinding.impact}</p>
+                </div>
+
+                <div className="rounded-[6px] border border-[#BBF7D0] bg-[#F0FDF4] p-3.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#15803D]">
+                    Recommended Correction
+                  </div>
+                  <p className="mt-1 leading-relaxed text-[#181715]">
+                    {activeFinding.fix_suggestion}
+                  </p>
+                </div>
+
+                {activeFinding.suggested_patch && (
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#857F77]">
+                        Suggested Patch (Read-Only Advisory)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void copyPatch(activeFinding.id, activeFinding.suggested_patch!)}
+                        className="inline-flex items-center gap-1 rounded-[5px] border border-[#E6E2DC] bg-[#FFFFFF] px-2 py-1 text-[11px] font-medium text-[#5C5852] hover:bg-[#FAF9F7]"
+                      >
+                        {copiedId === activeFinding.id ? (
+                          <>
+                            <Check className="h-3 w-3 text-[#15803D]" />
+                            Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            Copy snippet
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <pre className="max-h-64 overflow-auto rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] p-3 font-mono text-[11.5px] leading-relaxed text-[#181715]">
+                      {activeFinding.suggested_patch}
+                    </pre>
+                  </div>
                 )}
               </div>
-
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <select
-                  value={severityFilter}
-                  onChange={(e) => setSeverityFilter(e.target.value as "All" | SeverityLevel)}
-                  aria-label="Filter AI findings by severity"
-                  className="min-h-[38px] rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] px-2.5 py-1 text-xs text-[#242424]"
-                >
-                  <option value="All">All Severities ({findings.length})</option>
-                  {SEVERITY_ORDER.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={typeFilter}
-                  onChange={(e) => setTypeFilter(e.target.value as "All" | AIFindingIssueType)}
-                  aria-label="Filter AI findings by type"
-                  className="min-h-[38px] rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] px-2.5 py-1 text-xs text-[#242424]"
-                >
-                  {ISSUE_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {t === "All" ? "All Issue Types" : t}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </section>
-
-            <section className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[15px] font-semibold text-[#242424]">
-                  Findings ({filteredFindings.length} of {findings.length})
-                </h2>
-                <span className="text-xs text-[#686868]">
-                  Displayed separately from deterministic static findings
-                </span>
-              </div>
-
-              {filteredFindings.length === 0 ? (
-                <div className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-6 text-center text-xs text-[#686868]">
-                  No AI findings match the selected search or filters.
-                </div>
-              ) : (
-                filteredFindings.map((finding) => {
-                  const patchOpen = expandedPatches.has(finding.id);
-                  const detailOpen = expandedDetails.has(finding.id);
-                  const longExplanation =
-                    finding.root_cause.length > 180 || finding.impact.length > 180;
-
-                  return (
-                    <article
-                      key={finding.id}
-                      className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card"
-                    >
-                      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span
-                              className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${
-                                SEVERITY_STYLES[finding.severity].badge
-                              }`}
-                            >
-                              {finding.severity}
-                            </span>
-                            <span className="rounded border border-[#E4DED7] bg-[#FAF8F5] px-2 py-0.5 text-[11px] font-medium text-[#242424]">
-                              {finding.issue_type}
-                            </span>
-                            <span
-                              className={`rounded border px-2 py-0.5 text-[10.5px] font-semibold ${
-                                finding.linked_finding_id
-                                  ? "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]"
-                                  : "border-[#FDE68A] bg-[#FFFBEB] text-[#A66B12]"
-                              }`}
-                            >
-                              {finding.linked_finding_id
-                                ? "Linked to Static Defect"
-                                : "AI Hypothesis (Unverified)"}
-                            </span>
-                            <span className="text-[11px] text-[#686868]">
-                              {finding.confidence} confidence
-                            </span>
-                          </div>
-                          <h3 className="mt-1.5 text-[14.5px] font-semibold text-[#242424]">
-                            {finding.title}
-                          </h3>
-                          <p className="mt-0.5 font-mono text-xs text-[#686868]">
-                            {finding.file_path}:{finding.line_number}
-                          </p>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => onInspectFindingInCode(finding)}
-                          className="flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#242424] hover:bg-[#F4F1ED]"
-                        >
-                          <Code2 className="h-3.5 w-3.5 text-[#A34E2C]" />
-                          Inspect in Code
-                        </button>
-                      </div>
-
-                      <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 text-xs">
-                        <div className="rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-3">
-                          <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#686868]">
-                            Root Cause
-                          </div>
-                          <p
-                            className={`mt-1 leading-relaxed text-[#242424] ${
-                              longExplanation && !detailOpen ? "line-clamp-3" : ""
-                            }`}
-                          >
-                            {finding.root_cause}
-                          </p>
-                        </div>
-                        <div className="rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-3">
-                          <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#686868]">
-                            Evidence &amp; Impact
-                          </div>
-                          <p
-                            className={`mt-1 leading-relaxed text-[#242424] ${
-                              longExplanation && !detailOpen ? "line-clamp-3" : ""
-                            }`}
-                          >
-                            {finding.impact}
-                          </p>
-                        </div>
-                      </div>
-
-                      {longExplanation && (
-                        <button
-                          type="button"
-                          onClick={() => toggleDetails(finding.id)}
-                          className="mt-1.5 text-[11.5px] font-semibold text-[#A34E2C] hover:underline"
-                        >
-                          {detailOpen ? "Show concise explanation" : "Expand full explanation"}
-                        </button>
-                      )}
-
-                      <div className="mt-3 rounded-[6px] border border-[#C7DEC7] bg-[#F0F9F2] p-3 text-xs text-[#237A45]">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[10.5px] font-semibold uppercase tracking-wider">
-                            Suggested Correction (Advisory)
-                          </span>
-                          {finding.suggested_patch && (
-                            <button
-                              type="button"
-                              onClick={() => togglePatch(finding.id)}
-                              className="flex items-center gap-1 text-[11px] font-semibold hover:underline"
-                            >
-                              {patchOpen ? (
-                                <ChevronDown className="h-3.5 w-3.5" />
-                              ) : (
-                                <ChevronRight className="h-3.5 w-3.5" />
-                              )}
-                              {patchOpen ? "Hide Snippet" : "View Snippet"}
-                            </button>
-                          )}
-                        </div>
-                        <p className="mt-1 leading-relaxed">{finding.fix_suggestion}</p>
-                        {patchOpen && finding.suggested_patch && (
-                          <pre className="mt-2 overflow-x-auto rounded border border-[#C7DEC7] bg-[#FFFFFF] p-2.5 font-mono text-[11.5px] text-[#242424]">
-                            {finding.suggested_patch}
-                          </pre>
-                        )}
-                      </div>
-                    </article>
-                  );
-                })
-              )}
-            </section>
-          </>
-        ) : (
-          !isAiAnalyzing && (
-            <div className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-8 text-center text-xs text-[#686868] shadow-card">
-              No AI analysis results persisted for <strong>{project.name}</strong> yet. Click{" "}
-              <strong>Run AI Analysis</strong> above to inspect logic and security weaknesses.
             </div>
-          )
-        )}
-      </div>
-    </div>
+          )}
+        </div>
+      )}
+    </PageContainer>
   );
 }

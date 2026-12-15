@@ -1,11 +1,28 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, GitCompare, Loader2, ShieldCheck, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  ClipboardCheck,
+  FolderOpen,
+  GitCompare,
+  Loader2,
+  Play,
+  ShieldCheck,
+  XCircle,
+} from "lucide-react";
 import type {
   DebugAnalysisResponse,
   DebugProposal,
   FixVerificationResponse,
   Project,
 } from "../types/api";
+import {
+  EmptyState,
+  LoadingState,
+  PageContainer,
+  PageHeader,
+  ResponsiveGrid,
+  SectionCard,
+} from "./layout";
 
 interface FixVerificationScreenProps {
   project: Project | null;
@@ -13,6 +30,8 @@ interface FixVerificationScreenProps {
   fixVerification: FixVerificationResponse | null;
   isVerifyingFix: boolean;
   onVerifyFix: (proposal: DebugProposal, approvalGranted: boolean) => Promise<void> | void;
+  onNavigateTestRunner: () => void;
+  onNavigateOverview: () => void;
 }
 
 export function FixVerificationScreen({
@@ -21,6 +40,8 @@ export function FixVerificationScreen({
   fixVerification,
   isVerifyingFix,
   onVerifyFix,
+  onNavigateTestRunner,
+  onNavigateOverview,
 }: FixVerificationScreenProps) {
   const proposals = debugAnalysis?.proposals ?? [];
   const [selectedIdx, setSelectedIdx] = useState(0);
@@ -34,28 +55,49 @@ export function FixVerificationScreen({
 
   if (!project) {
     return (
-      <div className="flex flex-1 items-center justify-center bg-[#FAF8F5] p-6 text-center text-sm text-[#686868]">
-        Import or load a project from Overview to review and verify proposed patches safely.
-      </div>
+      <PageContainer
+        header={
+          <PageHeader
+            title="Fix Verification & Sandbox Diff Review"
+            description="Review proposed code fixes and verify them against the identical Pytest suite inside an isolated sandbox copy."
+          />
+        }
+      >
+        <EmptyState
+          icon={ClipboardCheck}
+          title="No project selected"
+          description="Import or select a Python project from Overview before reviewing patches or running sandbox verification."
+          action={{
+            label: "Go to Overview",
+            icon: FolderOpen,
+            onClick: onNavigateOverview,
+          }}
+        />
+      </PageContainer>
     );
   }
 
   const activeProposal = proposals[selectedIdx] ?? null;
 
   const renderUnifiedDiff = (diff: string) => (
-    <div className="max-h-80 overflow-auto p-2 font-mono text-[11.5px] leading-relaxed">
+    <div className="max-h-80 overflow-auto py-1 font-mono text-[11.5px] leading-[1.6]">
       {diff.split(/\r?\n/).map((line, i) => {
-        const cls =
-          line.startsWith("+") && !line.startsWith("+++")
-            ? "bg-[#F0F9F2] text-[#237A45]"
-            : line.startsWith("-") && !line.startsWith("---")
-              ? "bg-[#FEF2F2] text-[#B42318]"
-              : line.startsWith("@@")
-                ? "bg-[#F4F1ED] text-[#A34E2C]"
-                : "text-[#242424]";
+        const isAdd = line.startsWith("+") && !line.startsWith("+++");
+        const isDel = line.startsWith("-") && !line.startsWith("---");
+        const isHunk = line.startsWith("@@");
+        const cls = isAdd
+          ? "bg-[#F0FDF4] text-[#15803D]"
+          : isDel
+            ? "bg-[#FEF3F2] text-[#B42318]"
+            : isHunk
+              ? "bg-[#F4F2EE] text-[#B84A24] font-medium"
+              : "text-[#181715]";
         return (
-          <div key={i} className={`whitespace-pre px-2 ${cls}`}>
-            {line || " "}
+          <div key={i} className={`flex whitespace-pre px-3 ${cls}`}>
+            <span className="w-8 shrink-0 select-none pr-3 text-right text-[#857F77]">
+              {i + 1}
+            </span>
+            <span className="min-w-0 flex-1">{line || " "}</span>
           </div>
         );
       })}
@@ -63,327 +105,342 @@ export function FixVerificationScreen({
   );
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-[#FAF8F5] p-4 sm:p-6">
-      <div className="mx-auto max-w-6xl space-y-4">
-        <section className="flex flex-col justify-between gap-3 rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card sm:flex-row sm:items-center sm:p-5">
-          <div>
-            <h1 className="text-[20px] font-semibold text-[#242424] sm:text-[22px]">
-              Fix Verification
-            </h1>
-            <p className="mt-1 text-xs text-[#686868]">
-              Syntax validity does not equal verified behavior. Approved patches apply only inside a
-              temporary Docker sandbox copy while keeping original files SHA-256 unchanged.
-            </p>
-          </div>
-
-          <div className="hidden items-center gap-1 rounded-[6px] border border-[#E4DED7] bg-[#F4F1ED] p-1 text-xs md:flex">
-            <button
-              type="button"
-              onClick={() => setDiffMode("split")}
-              className={`rounded px-2.5 py-1 font-medium ${
-                diffMode === "split"
-                  ? "bg-[#A34E2C] text-white"
-                  : "text-[#686868] hover:text-[#242424]"
+    <PageContainer
+      header={
+        <PageHeader
+          title="Fix Verification & Sandbox Diff Review"
+          description="Approved patches execute only inside a temporary Docker copy while original source files stay SHA-256 unchanged."
+          actions={
+            proposals.length > 0 ? (
+              <div className="hidden items-center rounded-[7px] border border-[#E6E2DC] bg-[#F4F2EE] p-0.5 text-xs md:flex">
+                <button
+                  type="button"
+                  onClick={() => setDiffMode("split")}
+                  className={`rounded-[5px] px-3 py-1 font-medium transition-colors ${
+                    diffMode === "split"
+                      ? "bg-[#FFFFFF] text-[#181715] shadow-card"
+                      : "text-[#5C5852] hover:text-[#181715]"
+                  }`}
+                >
+                  Side-by-Side
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDiffMode("unified")}
+                  className={`rounded-[5px] px-3 py-1 font-medium transition-colors ${
+                    diffMode === "unified"
+                      ? "bg-[#FFFFFF] text-[#181715] shadow-card"
+                      : "text-[#5C5852] hover:text-[#181715]"
+                  }`}
+                >
+                  Unified Diff
+                </button>
+              </div>
+            ) : undefined
+          }
+        />
+      }
+      notices={
+        isVerifyingFix ? (
+          <LoadingState
+            variant="cards"
+            message="Applying patch to temporary sandbox copy and re-running identical Pytest suite inside Docker..."
+          />
+        ) : undefined
+      }
+    >
+      {proposals.length > 0 && activeProposal ? (
+        <SectionCard flush>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFECE7] bg-[#FAF9F7] px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {proposals.map((p, idx) => (
+                <button
+                  key={`${p.target_file}-${idx}`}
+                  type="button"
+                  onClick={() => setSelectedIdx(idx)}
+                  className={`min-h-[34px] rounded-[6px] border px-2.5 py-1 font-mono text-[11.5px] font-medium transition-colors ${
+                    idx === selectedIdx
+                      ? "border-[#B84A24] bg-[#FDF3EF] text-[#B84A24]"
+                      : "border-[#E6E2DC] bg-[#FFFFFF] text-[#5C5852] hover:text-[#181715]"
+                  }`}
+                >
+                  {p.target_file}
+                </button>
+              ))}
+            </div>
+            <span
+              className={`rounded-[5px] border px-2 py-0.5 text-[10.5px] font-medium ${
+                activeProposal.patch_syntax_valid
+                  ? "border-[#FEDF89] bg-[#FFFAEB] text-[#B54708]"
+                  : "border-[#FECDCA] bg-[#FEF3F2] text-[#B42318]"
               }`}
             >
-              Side-by-Side
-            </button>
-            <button
-              type="button"
-              onClick={() => setDiffMode("unified")}
-              className={`rounded px-2.5 py-1 font-medium ${
-                diffMode === "unified"
-                  ? "bg-[#A34E2C] text-white"
-                  : "text-[#686868] hover:text-[#242424]"
-              }`}
-            >
-              Unified Diff
-            </button>
+              {activeProposal.patch_syntax_valid
+                ? "Syntax Valid (Unverified at Runtime)"
+                : "Patch Syntax Error"}
+            </span>
           </div>
-        </section>
 
-        {isVerifyingFix && (
-          <div className="flex items-center gap-2 rounded-[8px] border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-xs font-medium text-[#A66B12]">
-            <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-            Applying approved patch to temporary sandbox copy and re-running identical Docker test
-            suite...
+          <ResponsiveGrid cols={2} divided className="border-b border-[#EFECE7] text-xs">
+            <div className="p-4">
+              <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+                Root Cause
+              </div>
+              <p className="mt-1 leading-relaxed text-[#181715]">{activeProposal.root_cause}</p>
+            </div>
+            <div className="p-4">
+              <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+                Correction Strategy
+              </div>
+              <p className="mt-1 leading-relaxed text-[#181715]">
+                {activeProposal.correction_strategy}
+              </p>
+            </div>
+          </ResponsiveGrid>
+
+          {/* Mobile Tabbed Diff */}
+          <div className="p-3 md:hidden space-y-2">
+            <div className="grid grid-cols-3 gap-1 rounded-[6px] border border-[#E6E2DC] bg-[#F4F2EE] p-1 text-xs">
+              {(
+                [
+                  { id: "diff", label: "Diff" },
+                  { id: "original", label: "Original" },
+                  { id: "proposed", label: "Proposed" },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setMobileTab(t.id)}
+                  className={`min-h-[36px] rounded-[5px] font-medium ${
+                    mobileTab === t.id ? "bg-[#FFFFFF] text-[#181715] shadow-card" : "text-[#5C5852]"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            {mobileTab === "original" && (
+              <pre className="max-h-64 overflow-auto rounded-[6px] border border-[#FECDCA] bg-[#FEF3F2]/40 p-3 font-mono text-[11px] text-[#181715]">
+                {activeProposal.original_snippet || "(empty)"}
+              </pre>
+            )}
+            {mobileTab === "proposed" && (
+              <pre className="max-h-64 overflow-auto rounded-[6px] border border-[#BBF7D0] bg-[#F0FDF4]/40 p-3 font-mono text-[11px] text-[#181715]">
+                {activeProposal.replacement_snippet}
+              </pre>
+            )}
+            {mobileTab === "diff" && (
+              <div className="overflow-hidden rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF]">
+                {renderUnifiedDiff(activeProposal.unified_diff || "No unified diff available.")}
+              </div>
+            )}
           </div>
-        )}
 
-        {proposals.length > 0 && activeProposal ? (
-          <section className="space-y-4 rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4DED7] pb-3">
-              <div className="flex flex-wrap items-center gap-2">
-                {proposals.map((prop, idx) => (
-                  <button
-                    key={`${prop.test_name}-${idx}`}
-                    type="button"
-                    onClick={() => setSelectedIdx(idx)}
-                    className={`min-h-[36px] rounded-[6px] border px-3 py-1 text-xs font-medium ${
-                      idx === selectedIdx
-                        ? "border-[#A34E2C] bg-[#F4F1ED] font-semibold text-[#A34E2C]"
-                        : "border-[#E4DED7] bg-[#FFFFFF] text-[#686868] hover:bg-[#FAF8F5]"
-                    }`}
-                  >
-                    {prop.target_file} · {prop.test_name}
-                  </button>
-                ))}
-              </div>
-              <span
-                className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${
-                  activeProposal.patch_syntax_valid
-                    ? "border-[#FDE68A] bg-[#FFFBEB] text-[#A66B12]"
-                    : "border-[#FECACA] bg-[#FEF2F2] text-[#B42318]"
-                }`}
-              >
-                {activeProposal.patch_syntax_valid
-                  ? "Syntax Valid (Unverified at Runtime)"
-                  : activeProposal.patch_validation_error || "Patch Invalid"}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 text-xs">
-              <div className="rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-3">
-                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#686868]">
-                  Root Cause Explanation
-                </div>
-                <p className="mt-1 leading-relaxed text-[#242424]">{activeProposal.root_cause}</p>
-              </div>
-              <div className="rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-3">
-                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#686868]">
-                  Correction Strategy
-                </div>
-                <p className="mt-1 leading-relaxed text-[#242424]">
-                  {activeProposal.correction_strategy}
-                </p>
-              </div>
-            </div>
-
-            {/* Mobile Tabbed Comparison */}
-            <div className="md:hidden space-y-2">
-              <div className="grid grid-cols-3 gap-1 rounded-[6px] border border-[#E4DED7] bg-[#F4F1ED] p-1 text-xs">
-                {(
-                  [
-                    { id: "diff", label: "Diff" },
-                    { id: "original", label: "Original" },
-                    { id: "proposed", label: "Proposed" },
-                  ] as const
-                ).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setMobileTab(t.id)}
-                    className={`min-h-[36px] rounded font-medium ${
-                      mobileTab === t.id ? "bg-[#A34E2C] text-white" : "text-[#686868]"
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-              {mobileTab === "original" && (
-                <div className="overflow-hidden rounded-[6px] border border-[#FECACA] bg-[#FFFFFF]">
-                  <pre className="max-h-64 overflow-auto p-3 font-mono text-[11px] text-[#242424]">
+          {/* Desktop Split / Unified Diff */}
+          <div className="hidden md:block">
+            {diffMode === "split" ? (
+              <ResponsiveGrid cols={2} divided className="text-xs">
+                <div>
+                  <div className="border-b border-[#EFECE7] bg-[#FEF3F2]/70 px-4 py-1.5 font-mono text-[11px] font-medium text-[#B42318]">
+                    − Original ({activeProposal.target_file})
+                  </div>
+                  <pre className="max-h-72 overflow-auto p-3.5 font-mono text-[11.5px] leading-relaxed text-[#181715]">
                     {activeProposal.original_snippet || "(empty)"}
                   </pre>
                 </div>
-              )}
-              {mobileTab === "proposed" && (
-                <div className="overflow-hidden rounded-[6px] border border-[#C7DEC7] bg-[#FFFFFF]">
-                  <pre className="max-h-64 overflow-auto p-3 font-mono text-[11px] text-[#242424]">
+                <div>
+                  <div className="border-b border-[#EFECE7] bg-[#F0FDF4]/70 px-4 py-1.5 font-mono text-[11px] font-medium text-[#15803D]">
+                    + Proposed ({activeProposal.target_file})
+                  </div>
+                  <pre className="max-h-72 overflow-auto p-3.5 font-mono text-[11.5px] leading-relaxed text-[#181715]">
                     {activeProposal.replacement_snippet}
                   </pre>
                 </div>
-              )}
-              {mobileTab === "diff" && (
-                <div className="overflow-hidden rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF]">
-                  {renderUnifiedDiff(activeProposal.unified_diff || "No unified diff available.")}
+              </ResponsiveGrid>
+            ) : (
+              <div className="text-xs">
+                <div className="flex items-center gap-1.5 border-b border-[#EFECE7] bg-[#FAF9F7] px-4 py-1.5 font-mono text-[11px] font-medium text-[#5C5852]">
+                  <GitCompare className="h-3.5 w-3.5 text-[#B84A24]" />
+                  Unified Diff ({activeProposal.target_file})
                 </div>
-              )}
-            </div>
-
-            {/* Desktop Split / Unified Comparison */}
-            <div className="hidden md:block">
-              {diffMode === "split" ? (
-                <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div className="overflow-hidden rounded-[6px] border border-[#FECACA] bg-[#FFFFFF]">
-                    <div className="border-b border-[#FECACA] bg-[#FEF2F2] px-3 py-1.5 font-semibold text-[#B42318]">
-                      Original ({activeProposal.target_file})
-                    </div>
-                    <pre className="max-h-72 overflow-auto p-3 font-mono text-[11.5px] leading-relaxed text-[#242424]">
-                      {activeProposal.original_snippet || "(empty)"}
-                    </pre>
-                  </div>
-                  <div className="overflow-hidden rounded-[6px] border border-[#C7DEC7] bg-[#FFFFFF]">
-                    <div className="border-b border-[#C7DEC7] bg-[#F0F9F2] px-3 py-1.5 font-semibold text-[#237A45]">
-                      Proposed ({activeProposal.target_file})
-                    </div>
-                    <pre className="max-h-72 overflow-auto p-3 font-mono text-[11.5px] leading-relaxed text-[#242424]">
-                      {activeProposal.replacement_snippet}
-                    </pre>
-                  </div>
-                </div>
-              ) : (
-                <div className="overflow-hidden rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] text-xs">
-                  <div className="flex items-center gap-1.5 border-b border-[#E4DED7] bg-[#FAF8F5] px-3 py-1.5 font-semibold text-[#242424]">
-                    <GitCompare className="h-3.5 w-3.5 text-[#A34E2C]" />
-                    Unified Diff ({activeProposal.target_file})
-                  </div>
-                  {renderUnifiedDiff(activeProposal.unified_diff || "No unified diff available.")}
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-col justify-between gap-3 rounded-[6px] border border-[#E4DED7] bg-[#F4F1ED] p-3 text-xs sm:flex-row sm:items-center">
-              <label className="flex cursor-pointer items-start gap-2 font-medium text-[#242424]">
-                <input
-                  type="checkbox"
-                  checked={patchApproval}
-                  onChange={(e) => setPatchApproval(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-[#A34E2C]"
-                />
-                <span>
-                  I approve applying this patch ONLY to a temporary sandbox copy and re-running the
-                  identical test suite.
-                </span>
-              </label>
-              <button
-                type="button"
-                disabled={!patchApproval || isVerifyingFix || !activeProposal.patch_syntax_valid}
-                onClick={() => void onVerifyFix(activeProposal, patchApproval)}
-                className="flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-[#A34E2C] px-4 py-2 font-semibold text-white hover:bg-[#8D4023] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isVerifyingFix && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Verify Fix in Sandbox
-              </button>
-            </div>
-          </section>
-        ) : (
-          <div className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-6 text-center text-xs text-[#686868] shadow-card">
-            No debug proposals loaded yet. Run tests in <strong>Test Runner</strong> and click{" "}
-            <strong>AI Debug Failures</strong>.
+                {renderUnifiedDiff(activeProposal.unified_diff || "No unified diff available.")}
+              </div>
+            )}
           </div>
-        )}
 
-        {fixVerification && (
-          <section className="space-y-4 rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4DED7] pb-3">
-              <div>
-                <h2 className="text-[15px] font-semibold text-[#242424]">
-                  Verification Evidence ({fixVerification.target_file})
-                </h2>
-                <p className="text-xs text-[#686868]">
-                  {new Date(fixVerification.created_at).toLocaleString()}
-                </p>
+          {/* Explicit Sandbox Approval Footer */}
+          <div className="flex flex-col justify-between gap-3 border-t border-[#E6E2DC] bg-[#FAF9F7] px-4 py-3 text-xs sm:flex-row sm:items-center">
+            <label className="flex cursor-pointer items-start gap-2 font-medium text-[#181715]">
+              <input
+                type="checkbox"
+                checked={patchApproval}
+                onChange={(e) => setPatchApproval(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[#B84A24]"
+              />
+              <span>
+                I approve applying this patch ONLY inside a temporary Docker sandbox copy and re-running the identical suite.
+              </span>
+            </label>
+            <button
+              type="button"
+              disabled={!patchApproval || isVerifyingFix || !activeProposal.patch_syntax_valid}
+              onClick={() => void onVerifyFix(activeProposal, patchApproval)}
+              className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-1.5 font-medium text-white hover:bg-[#9C3C1B] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isVerifyingFix && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              Verify Fix in Sandbox
+            </button>
+          </div>
+        </SectionCard>
+      ) : (
+        !fixVerification && (
+          <EmptyState
+            icon={GitCompare}
+            title="No fix proposals yet"
+            description="Execute tests inside the Docker sandbox, then run AI Debug Failures on any failing test to generate reviewable diffs and sandbox verification runs."
+            action={{
+              label: "Go to Test Runner",
+              icon: Play,
+              onClick: onNavigateTestRunner,
+            }}
+          />
+        )
+      )}
+
+      {/* Before/After Verification Evidence */}
+      {fixVerification && (
+        <SectionCard
+          title={
+            <span>
+              Sandbox Verification Evidence ·{" "}
+              <span className="font-mono">{fixVerification.target_file}</span>
+            </span>
+          }
+          description={new Date(fixVerification.created_at).toLocaleString()}
+          headerRight={
+            <>
+              <span
+                className={`rounded-[5px] border px-2.5 py-0.5 text-[11px] font-medium ${
+                  fixVerification.verification_status === "Verified for Tested Behaviour"
+                    ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                    : fixVerification.verification_status === "Partially Verified"
+                      ? "border-[#FEDF89] bg-[#FFFAEB] text-[#B54708]"
+                      : "border-[#FECDCA] bg-[#FEF3F2] text-[#B42318]"
+                }`}
+              >
+                {fixVerification.verification_status}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-[5px] border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-0.5 text-[11px] font-medium text-[#15803D]">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {fixVerification.source_integrity_verified
+                  ? "Original SHA-256 Unchanged"
+                  : "Integrity Unconfirmed"}
+              </span>
+            </>
+          }
+          flush
+        >
+          {fixVerification.decision_reason && (
+            <div className="border-b border-[#EFECE7] bg-[#FAF9F7] px-4 py-2 text-xs text-[#181715]">
+              {fixVerification.decision_reason}
+            </div>
+          )}
+
+          <ResponsiveGrid cols={3} divided className="text-xs">
+            <div className="p-4">
+              <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+                Baseline Suite
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`rounded border px-2.5 py-1 text-xs font-semibold ${
-                    fixVerification.verification_status === "Verified for Tested Behaviour"
-                      ? "border-[#C7DEC7] bg-[#F0F9F2] text-[#237A45]"
-                      : fixVerification.verification_status === "Partially Verified"
-                        ? "border-[#FDE68A] bg-[#FFFBEB] text-[#A66B12]"
-                        : "border-[#FECACA] bg-[#FEF2F2] text-[#B42318]"
-                  }`}
-                >
-                  {fixVerification.verification_status}
-                </span>
-                <span className="flex items-center gap-1 rounded border border-[#C7DEC7] bg-[#F0F9F2] px-2.5 py-1 text-xs font-semibold text-[#237A45]">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  {fixVerification.source_integrity_verified
-                    ? "Original Source SHA-256 Unchanged"
-                    : "Integrity Unconfirmed"}
-                </span>
+              <div className="mt-1 font-mono text-sm font-semibold text-[#181715]">
+                {fixVerification.baseline_passed} passed / {fixVerification.baseline_failed} failed
+              </div>
+              <div className="mt-0.5 font-mono text-[11px] text-[#5C5852]">
+                Coverage:{" "}
+                {fixVerification.baseline_coverage !== null
+                  ? `${fixVerification.baseline_coverage.toFixed(2)}%`
+                  : "Unavailable"}
               </div>
             </div>
 
-            {fixVerification.decision_reason && (
-              <div className="rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] px-3 py-2 text-xs text-[#242424]">
-                {fixVerification.decision_reason}
+            <div className="bg-[#F0FDF4]/50 p-4">
+              <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#15803D]">
+                Corrected Sandbox
               </div>
-            )}
-
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3 text-xs">
-              <div className="rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-3">
-                <div className="text-[#686868]">Baseline Run</div>
-                <div className="mt-1 font-mono text-sm font-bold text-[#242424]">
-                  {fixVerification.baseline_passed} passed / {fixVerification.baseline_failed} failed
-                </div>
-                <div className="mt-0.5 text-[11px] text-[#686868]">
-                  Coverage:{" "}
-                  {fixVerification.baseline_coverage !== null
-                    ? `${fixVerification.baseline_coverage.toFixed(2)}%`
-                    : "Unavailable"}
-                </div>
+              <div className="mt-1 font-mono text-sm font-semibold text-[#15803D]">
+                {fixVerification.corrected_passed} passed / {fixVerification.corrected_failed} failed
               </div>
-
-              <div className="rounded-[6px] border border-[#C7DEC7] bg-[#F0F9F2] p-3 text-[#237A45]">
-                <div>Corrected Sandbox Run</div>
-                <div className="mt-1 font-mono text-sm font-bold">
-                  {fixVerification.corrected_passed} passed / {fixVerification.corrected_failed}{" "}
-                  failed
-                </div>
-                <div className="mt-0.5 text-[11px]">
-                  Coverage:{" "}
-                  {fixVerification.corrected_coverage !== null
-                    ? `${fixVerification.corrected_coverage.toFixed(2)}%`
-                    : "Unavailable"}{" "}
-                  {fixVerification.coverage_delta !== null &&
-                    `(${fixVerification.coverage_delta >= 0 ? "+" : ""}${fixVerification.coverage_delta.toFixed(2)} pp)`}
-                </div>
-              </div>
-
-              <div className="rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-3">
-                <div className="text-[#686868]">Regression Audit</div>
-                <div className="mt-1 flex items-center gap-1.5 font-semibold text-[#237A45]">
-                  <CheckCircle2 className="h-4 w-4" />+{fixVerification.newly_passing_tests.length}{" "}
-                  newly passing
-                </div>
-                <div
-                  className={`mt-0.5 flex items-center gap-1.5 text-[11px] ${
-                    fixVerification.regressed_tests.length > 0
-                      ? "font-semibold text-[#B42318]"
-                      : "text-[#686868]"
-                  }`}
-                >
-                  {fixVerification.regressed_tests.length > 0 && (
-                    <XCircle className="h-3.5 w-3.5" />
-                  )}
-                  {fixVerification.regressed_tests.length} observed regression(s)
-                </div>
+              <div className="mt-0.5 font-mono text-[11px] text-[#15803D]">
+                Coverage:{" "}
+                {fixVerification.corrected_coverage !== null
+                  ? `${fixVerification.corrected_coverage.toFixed(2)}%`
+                  : "Unavailable"}{" "}
+                {fixVerification.coverage_delta !== null &&
+                  `(${fixVerification.coverage_delta >= 0 ? "+" : ""}${fixVerification.coverage_delta.toFixed(2)} pp)`}
               </div>
             </div>
 
-            {fixVerification.newly_passing_tests.length > 0 && (
-              <div className="rounded-[6px] border border-[#C7DEC7] bg-[#F0F9F2] p-3 text-xs">
-                <div className="font-semibold text-[#237A45]">Newly Passing Tests</div>
-                <div className="mt-1 flex flex-wrap gap-1.5 font-mono text-[11px] text-[#242424]">
-                  {fixVerification.newly_passing_tests.map((t) => (
-                    <span key={t} className="break-all rounded border border-[#C7DEC7] bg-white px-2 py-0.5">
-                      {t}
-                    </span>
-                  ))}
-                </div>
+            <div className="p-4">
+              <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+                Regression Check
               </div>
-            )}
+              <div className="mt-1 flex items-center gap-1.5 font-medium text-[#15803D]">
+                <CheckCircle2 className="h-4 w-4" />+{fixVerification.newly_passing_tests.length}{" "}
+                newly passing
+              </div>
+              <div
+                className={`mt-0.5 flex items-center gap-1.5 text-[11px] ${
+                  fixVerification.regressed_tests.length > 0
+                    ? "font-semibold text-[#B42318]"
+                    : "text-[#5C5852]"
+                }`}
+              >
+                {fixVerification.regressed_tests.length > 0 && <XCircle className="h-3.5 w-3.5" />}
+                {fixVerification.regressed_tests.length} observed regression(s)
+              </div>
+            </div>
+          </ResponsiveGrid>
 
-            {fixVerification.regressed_tests.length > 0 && (
-              <div className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] p-3 text-xs">
-                <div className="font-semibold text-[#B42318]">
-                  Observed Regressions (Excluded from Learning Memory)
+          {(fixVerification.newly_passing_tests.length > 0 ||
+            fixVerification.regressed_tests.length > 0) && (
+            <div className="space-y-2 border-t border-[#EFECE7] px-4 py-3 text-xs">
+              {fixVerification.newly_passing_tests.length > 0 && (
+                <div>
+                  <div className="text-[11px] font-medium text-[#15803D]">Newly Passing</div>
+                  <div className="mt-1 flex flex-wrap gap-1.5 font-mono text-[11px]">
+                    {fixVerification.newly_passing_tests.map((t) => (
+                      <span
+                        key={t}
+                        className="break-all rounded border border-[#BBF7D0] bg-[#F0FDF4] px-2 py-0.5 text-[#181715]"
+                      >
+                        {t}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-                <div className="mt-1 flex flex-wrap gap-1.5 font-mono text-[11px] text-[#B42318]">
-                  {fixVerification.regressed_tests.map((t) => (
-                    <span key={t} className="break-all rounded border border-[#FECACA] bg-white px-2 py-0.5">
-                      {t}
-                    </span>
-                  ))}
+              )}
+
+              {fixVerification.regressed_tests.length > 0 && (
+                <div>
+                  <div className="text-[11px] font-medium text-[#B42318]">
+                    Observed Regressions (Excluded from Learning Memory)
+                  </div>
+                  <div className="mt-1 flex flex-wrap gap-1.5 font-mono text-[11px]">
+                    {fixVerification.regressed_tests.map((t) => (
+                      <span
+                        key={t}
+                        className="break-all rounded border border-[#FECDCA] bg-[#FEF3F2] px-2 py-0.5 text-[#B42318]"
+                      >
+                        {t}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
-          </section>
-        )}
-      </div>
-    </div>
+              )}
+            </div>
+          )}
+        </SectionCard>
+      )}
+    </PageContainer>
   );
 }

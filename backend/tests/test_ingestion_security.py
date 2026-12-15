@@ -153,3 +153,31 @@ def test_source_path_traversal_prevention(test_client):
     ]:
         resp = client.get(f"/api/projects/{proj_id}/source", params={"path": bad_path})
         assert resp.status_code == 400
+
+
+def test_project_rename_delete_and_demo_reuse(test_client):
+    client, workspaces_dir, _ = test_client
+    first = client.post("/api/projects/demo").json()
+    reused = client.post("/api/projects/demo", params={"reuse_existing": "true"}).json()
+    assert reused["id"] == first["id"]
+
+    independent = client.post("/api/projects/demo", params={"reuse_existing": "false"}).json()
+    assert independent["id"] != first["id"]
+
+    bad_rename = client.patch(f"/api/projects/{first['id']}", json={"name": "   "})
+    assert bad_rename.status_code == 422
+
+    renamed = client.patch(f"/api/projects/{first['id']}", json={"name": "Demo Primary Session"})
+    assert renamed.status_code == 200
+    assert renamed.json()["name"] == "Demo Primary Session"
+
+    workspace_path = workspaces_dir / first["id"]
+    assert workspace_path.exists()
+
+    deleted = client.delete(f"/api/projects/{first['id']}")
+    assert deleted.status_code == 200
+    assert deleted.json()["deleted"] is True
+    assert not workspace_path.exists()
+
+    missing = client.get(f"/api/projects/{first['id']}/files")
+    assert missing.status_code == 404

@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Circle, Clock, Loader2, XCircle } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, Circle, Clock, Loader2, XCircle } from "lucide-react";
 import type {
   AIAnalysisRunResponse,
   AnalysisSummary,
@@ -10,6 +10,7 @@ import type {
   Project,
   TestRunResponse,
 } from "../types/api";
+import { EmptyState, PageContainer, SectionCard } from "./layout";
 
 interface AnalysisActivityPanelProps {
   project: Project | null;
@@ -39,11 +40,11 @@ interface TimelineStep {
 }
 
 const STATE_BADGE: Record<StepState, string> = {
-  Completed: "border-[#C7DEC7] bg-[#F0F9F2] text-[#237A45]",
-  Running: "border-[#FDE68A] bg-[#FFFBEB] text-[#A66B12]",
-  Failed: "border-[#FECACA] bg-[#FEF2F2] text-[#B42318]",
-  Blocked: "border-[#FED7AA] bg-[#FFF7ED] text-[#A66B12]",
-  "Not started": "border-[#E4DED7] bg-[#FAF8F5] text-[#686868]",
+  Completed: "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]",
+  Running: "border-[#FEDF89] bg-[#FFFAEB] text-[#B54708]",
+  Failed: "border-[#FECDCA] bg-[#FEF3F2] text-[#B42318]",
+  Blocked: "border-[#FED7AA] bg-[#FFF7ED] text-[#B54708]",
+  "Not started": "border-[#E6E2DC] bg-[#FAF9F7] text-[#5C5852]",
 };
 
 export function AnalysisActivityPanel({
@@ -65,9 +66,13 @@ export function AnalysisActivityPanel({
 }: AnalysisActivityPanelProps) {
   if (!project) {
     return (
-      <div className="flex flex-1 items-center justify-center bg-[#FAF8F5] p-8 text-xs text-[#686868]">
-        Import or select a project to inspect its persisted analysis timeline.
-      </div>
+      <PageContainer>
+        <EmptyState
+          icon={Activity}
+          title="No active project"
+          description="Import or select a project to inspect its persisted SQLite checkpoint timeline."
+        />
+      </PageContainer>
     );
   }
 
@@ -185,16 +190,18 @@ export function AnalysisActivityPanel({
   ];
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-[#FAF8F5] p-6">
-      <div className="mx-auto max-w-3xl">
-        <div className="mb-4 border-b border-[#E4DED7] pb-3">
-          <h2 className="text-[16px] font-semibold text-[#242424]">Analysis Activity</h2>
-          <p className="text-xs text-[#686868]">
-            Persisted SQLite checkpoints and timestamps for <strong>{project.name}</strong>.
-          </p>
-        </div>
-
-        <ol className="space-y-2">
+    <PageContainer>
+      <SectionCard
+        title="Analysis Activity"
+        description={
+          <>
+            Persisted SQLite checkpoints and timestamps for{" "}
+            <strong className="font-medium text-[#181715]">{project.name}</strong>.
+          </>
+        }
+        flush
+      >
+        <ol className="divide-y divide-[#EFECE7]">
           {steps.map((step, index) => {
             const Icon =
               step.state === "Completed"
@@ -209,41 +216,41 @@ export function AnalysisActivityPanel({
             return (
               <li
                 key={step.title}
-                className="flex items-start justify-between gap-4 rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] px-4 py-3 shadow-card"
+                className="flex flex-wrap items-start justify-between gap-3 px-4 py-3 text-xs"
               >
-                <div className="flex items-start gap-3">
+                <div className="flex min-w-0 items-start gap-3">
                   <Icon
                     className={`mt-0.5 h-4 w-4 shrink-0 ${
                       step.state === "Completed"
-                        ? "text-[#237A45]"
+                        ? "text-[#15803D]"
                         : step.state === "Running"
-                          ? "animate-spin text-[#A34E2C]"
+                          ? "animate-spin text-[#B84A24]"
                           : step.state === "Failed"
                             ? "text-[#B42318]"
                             : step.state === "Blocked"
-                              ? "text-[#A66B12]"
-                              : "text-[#E4DED7]"
+                              ? "text-[#B54708]"
+                              : "text-[#D6D1C9]"
                     }`}
                   />
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-[#686868]">
+                      <span className="font-mono text-[11px] text-[#857F77]">
                         {String(index + 1).padStart(2, "0")}
                       </span>
-                      <span className="text-[13px] font-semibold text-[#242424]">{step.title}</span>
+                      <span className="text-[13px] font-semibold text-[#181715]">{step.title}</span>
                     </div>
-                    <p className="mt-0.5 text-xs text-[#686868]">{step.detail}</p>
+                    <p className="mt-0.5 text-xs text-[#5C5852]">{step.detail}</p>
                   </div>
                 </div>
 
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   <span
-                    className={`rounded border px-2 py-0.5 text-[10.5px] font-semibold ${STATE_BADGE[step.state]}`}
+                    className={`rounded border px-2 py-0.5 text-[10.5px] font-medium ${STATE_BADGE[step.state]}`}
                   >
                     {step.state}
                   </span>
                   {step.timestamp && (
-                    <span className="flex items-center gap-1 font-mono text-[10px] text-[#686868]">
+                    <span className="flex items-center gap-1 font-mono text-[10px] text-[#857F77]">
                       <Clock className="h-2.5 w-2.5" />
                       {new Date(step.timestamp).toLocaleString()}
                     </span>
@@ -253,7 +260,7 @@ export function AnalysisActivityPanel({
             );
           })}
         </ol>
-      </div>
-    </div>
+      </SectionCard>
+    </PageContainer>
   );
 }

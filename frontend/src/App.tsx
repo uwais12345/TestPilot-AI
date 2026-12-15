@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
 import {
-  AlertCircle,
   BrainCircuit,
   CheckCircle2,
+  Code2,
   FolderTree,
   Package,
-  Play,
-  RefreshCw,
   ShieldAlert,
   Sparkles,
   Upload,
@@ -23,6 +21,7 @@ import { FixVerificationScreen } from "./components/FixVerificationScreen";
 import { ImportModal } from "./components/ImportModal";
 import { IssuesPanel } from "./components/IssuesPanel";
 import { LearningMemoryScreen } from "./components/LearningMemoryScreen";
+import { AppShell, EmptyState, ErrorState, PageContainer, SectionCard } from "./components/layout";
 import { MetricStrip } from "./components/MetricStrip";
 import { OverviewScreen } from "./components/OverviewScreen";
 import { PipelineModal } from "./components/PipelineModal";
@@ -100,6 +99,8 @@ export function App() {
     loadProjectWorkspace,
     openFile,
     handleLoadDemo,
+    handleRenameProject,
+    handleDeleteProject,
     handleUploadZip,
     handleImportGitHub,
     handleRunAnalysis,
@@ -215,114 +216,106 @@ export function App() {
 
   const totalFindingsCount = findings.length + (aiAnalysis?.findings.length ?? 0);
 
+  const banners =
+    backendStatus === "unavailable" || error || successMessage ? (
+      <div className="no-print shrink-0 space-y-1.5 border-b border-[#E6E2DC] bg-[#FAF9F7] px-4 py-2 sm:px-6">
+        <div className="mx-auto w-full max-w-6xl space-y-1.5">
+          {backendStatus === "unavailable" && (
+            <ErrorState
+              message="Backend API is unreachable. Start FastAPI on port 8000 and retry connecting."
+              onRetry={() => void refreshInitialData()}
+              retryLabel="Retry Connection"
+            />
+          )}
+          {error && (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-2 rounded-[6px] border border-[#FECDCA] bg-[#FEF3F2] px-3.5 py-2 text-xs text-[#B42318]"
+            >
+              <span className="min-w-0 break-words">{error}</span>
+              <button
+                type="button"
+                onClick={() => setError(null)}
+                className="flex min-h-[28px] min-w-[28px] shrink-0 items-center justify-center rounded p-1 hover:bg-[#FECDCA]/40"
+                aria-label="Dismiss error"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+          {successMessage && (
+            <div
+              role="status"
+              className="flex items-center justify-between gap-2 rounded-[6px] border border-[#BBF7D0] bg-[#F0FDF4] px-3.5 py-2 text-xs text-[#15803D]"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span className="break-words">{successMessage}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSuccessMessage(null)}
+                className="flex min-h-[28px] min-w-[28px] shrink-0 items-center justify-center rounded p-1 hover:bg-[#BBF7D0]/40"
+                aria-label="Dismiss status message"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    ) : null;
+
   return (
-    <div className="flex h-screen w-full flex-col overflow-hidden bg-[#FAF8F5] text-[#242424]">
-      <TopBar
-        projects={projects}
-        activeProject={activeProject}
-        backendStatus={backendStatus}
-        aiStatus={aiStatus}
-        runnerStatus={runnerStatus}
-        isImporting={isImporting}
-        isAnalyzing={isAnalyzing}
-        isAiAnalyzing={isAiAnalyzing}
-        isGeneratingTests={isGeneratingTests}
-        isRunningTests={isRunningTests}
-        isDebugging={isDebugging}
-        isVerifyingFix={isVerifyingFix}
-        isPipelineRunning={isPipelineRunning}
-        onToggleMobileNav={() => setMobileNavOpen((v) => !v)}
-        onSelectProject={(p) => {
-          void loadProjectWorkspace(p);
-          if (activeSection === "overview") setActiveSection("workspace");
-        }}
-        onOpenImportModal={() => setImportModalOpen(true)}
-        onRunCompleteAnalysis={() => setPipelineModalOpen(true)}
-        onRunStaticAnalysis={() => void handleRunAnalysis()}
-        onRunAiAnalysis={() => setAiConsentOpen(true)}
-      />
-
-      {backendStatus === "unavailable" && (
-        <div
-          role="alert"
-          className="no-print flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#FECACA] bg-[#FEF2F2] px-4 py-2 text-xs text-[#B42318]"
-        >
-          <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>
-              Backend API is unreachable. Start FastAPI on port 8000 and retry connecting.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => void refreshInitialData()}
-            className="flex min-h-[34px] items-center gap-1.5 rounded-[6px] border border-[#FECACA] bg-[#FFFFFF] px-3 py-1 font-semibold text-[#B42318] hover:bg-[#FEF2F2]"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Retry Connection
-          </button>
-        </div>
-      )}
-
-      {error && (
-        <div
-          role="alert"
-          className="no-print flex shrink-0 items-center justify-between gap-2 border-b border-[#FECACA] bg-[#FEF2F2] px-4 py-2 text-xs text-[#B42318]"
-        >
-          <div className="flex min-w-0 items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span className="break-words">{error}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setError(null)}
-            className="flex min-h-[32px] min-w-[32px] shrink-0 items-center justify-center rounded p-1 hover:bg-[#FECACA]/40"
-            aria-label="Dismiss error"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-
-      {successMessage && (
-        <div
-          role="status"
-          className="no-print flex shrink-0 items-center justify-between gap-2 border-b border-[#C7DEC7] bg-[#F0F9F2] px-4 py-2 text-xs text-[#237A45]"
-        >
-          <div className="flex min-w-0 items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span className="break-words">{successMessage}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSuccessMessage(null)}
-            className="flex min-h-[32px] min-w-[32px] shrink-0 items-center justify-center rounded p-1 hover:bg-[#C7DEC7]/40"
-            aria-label="Dismiss status message"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <Sidebar
-          activeSection={activeSection}
-          collapsed={sidebarCollapsed}
-          mobileOpen={mobileNavOpen}
-          hasActiveProject={Boolean(activeProject)}
-          onSelectSection={(sec) => {
-            setActiveSection(sec);
-            setMobileNavOpen(false);
-          }}
-          onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
-          onCloseMobile={() => setMobileNavOpen(false)}
-          backendStatus={backendStatus}
-          aiStatus={aiStatus}
-          runnerStatus={runnerStatus}
-        />
-
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          {activeProject && activeSection !== "overview" && (
+    <>
+      <AppShell
+        topBar={
+          <TopBar
+            activeSection={activeSection}
+            projects={projects}
+            activeProject={activeProject}
+            backendStatus={backendStatus}
+            aiStatus={aiStatus}
+            runnerStatus={runnerStatus}
+            isImporting={isImporting}
+            isAnalyzing={isAnalyzing}
+            isAiAnalyzing={isAiAnalyzing}
+            isGeneratingTests={isGeneratingTests}
+            isRunningTests={isRunningTests}
+            isDebugging={isDebugging}
+            isVerifyingFix={isVerifyingFix}
+            isPipelineRunning={isPipelineRunning}
+            onToggleMobileNav={() => setMobileNavOpen((v) => !v)}
+            onSelectProject={(p) => {
+              void loadProjectWorkspace(p);
+              if (activeSection === "overview") setActiveSection("workspace");
+            }}
+            onOpenImportModal={() => setImportModalOpen(true)}
+            onRunCompleteAnalysis={() => setPipelineModalOpen(true)}
+            onRunStaticAnalysis={() => void handleRunAnalysis()}
+            onRunAiAnalysis={() => setAiConsentOpen(true)}
+          />
+        }
+        banners={banners}
+        sidebar={
+          <Sidebar
+            activeSection={activeSection}
+            collapsed={sidebarCollapsed}
+            mobileOpen={mobileNavOpen}
+            hasActiveProject={Boolean(activeProject)}
+            onSelectSection={(sec) => {
+              setActiveSection(sec);
+              setMobileNavOpen(false);
+            }}
+            onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
+            onCloseMobile={() => setMobileNavOpen(false)}
+            backendStatus={backendStatus}
+            aiStatus={aiStatus}
+            runnerStatus={runnerStatus}
+          />
+        }
+        metricStrip={
+          activeProject && activeSection !== "overview" ? (
             <MetricStrip
               summary={summary}
               findings={findings}
@@ -331,7 +324,9 @@ export function App() {
               fixVerification={fixVerification}
               learningStats={learningStats}
             />
-          )}
+          ) : undefined
+        }
+      >
 
           {activeSection === "overview" && (
             <OverviewScreen
@@ -348,11 +343,11 @@ export function App() {
               isLoadingWorkspace={isLoadingWorkspace}
               isImporting={isImporting}
               backendUnavailable={backendStatus === "unavailable"}
-              onLoadDemo={async () => {
-                await handleLoadDemo();
-                setActiveSection("workspace");
-                setWorkspaceTab("workspace");
-              }}
+              onLoadDemo={handleLoadDemo}
+              onUploadZip={handleUploadZip}
+              onImportGitHub={handleImportGitHub}
+              onRenameProject={handleRenameProject}
+              onDeleteProject={handleDeleteProject}
               onOpenImportModal={() => setImportModalOpen(true)}
               onSelectProject={(p) => {
                 void loadProjectWorkspace(p);
@@ -369,40 +364,30 @@ export function App() {
           )}
 
           {activeSection === "workspace" && !activeProject && (
-            <div className="flex flex-1 flex-col items-center justify-center bg-[#FAF8F5] p-6 text-center">
-              <div className="max-w-md rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-6 shadow-card">
-                <h2 className="text-base font-semibold text-[#242424]">No Project Loaded</h2>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#686868]">
-                  Import a Python ZIP archive, clone a public GitHub repository, or load the built-in Buggy Store demo project to inspect code and findings.
-                </p>
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                  <button
-                    type="button"
-                    disabled={isImporting}
-                    onClick={() => setImportModalOpen(true)}
-                    className="flex min-h-[44px] items-center gap-1.5 rounded-[6px] bg-[#A34E2C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#8D4023]"
-                  >
-                    <Upload className="h-3.5 w-3.5" />
-                    Import Project
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isImporting}
-                    onClick={() => void handleLoadDemo()}
-                    className="flex min-h-[44px] items-center gap-1.5 rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] px-4 py-2 text-xs font-semibold text-[#242424] hover:bg-[#F4F1ED]"
-                  >
-                    <Play className="h-3.5 w-3.5 text-[#A34E2C]" />
-                    Load Demo
-                  </button>
-                </div>
-              </div>
-            </div>
+            <PageContainer>
+              <EmptyState
+                icon={Code2}
+                title="No project loaded"
+                description="Import a Python ZIP archive, clone a public GitHub repository, or open the built-in Buggy Store demo project to inspect source code and findings."
+                action={{
+                  label: "Import Project",
+                  icon: Upload,
+                  disabled: isImporting,
+                  onClick: () => setImportModalOpen(true),
+                }}
+                secondaryAction={{
+                  label: "Open Demo",
+                  disabled: isImporting,
+                  onClick: () => void handleLoadDemo(),
+                }}
+              />
+            </PageContainer>
           )}
 
           {activeSection === "workspace" && activeProject && (
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
               {/* Top Workspace Tab Strip + Tablet/Mobile Context Switchers */}
-              <div className="no-print flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#E4DED7] bg-[#FFFFFF] px-3 py-1.5">
+              <div className="no-print flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5">
                 <div className="flex items-center gap-1 overflow-x-auto">
                   {(
                     [
@@ -421,8 +406,8 @@ export function App() {
                       onClick={() => setWorkspaceTab(tab.id)}
                       className={`shrink-0 rounded-[6px] px-3 py-1.5 text-xs font-medium transition-colors ${
                         workspaceTab === tab.id
-                          ? "bg-[#F4F1ED] font-semibold text-[#A34E2C]"
-                          : "text-[#686868] hover:bg-[#FAF8F5] hover:text-[#242424]"
+                          ? "bg-[#FDF3EF] font-semibold text-[#B84A24]"
+                          : "text-[#5C5852] hover:bg-[#FAF9F7] hover:text-[#181715]"
                       }`}
                     >
                       {tab.label}
@@ -797,158 +782,172 @@ export function App() {
               )}
 
               {workspaceTab === "findings" && (
-                <div className="min-h-0 flex-1 overflow-y-auto bg-[#FAF8F5] p-4 sm:p-6">
-                  <div className="mx-auto max-w-5xl space-y-5 text-xs">
-                    <div className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card">
-                      <div className="flex items-center gap-2 text-sm font-semibold text-[#242424]">
-                        <BrainCircuit className="h-4 w-4 text-[#A34E2C]" />
+                <PageContainer>
+                  <SectionCard
+                    title={
+                      <span className="flex items-center gap-2">
+                        <BrainCircuit className="h-4 w-4 text-[#B84A24]" />
                         AI Hypotheses &amp; Findings ({aiAnalysis?.findings.length ?? 0})
+                      </span>
+                    }
+                    description="Displayed separately from static findings to avoid double-counting."
+                    flush
+                  >
+                    {(aiAnalysis?.findings ?? []).length === 0 ? (
+                      <div className="px-4 py-6 text-xs text-[#857F77]">
+                        No AI findings recorded yet. Run AI Analysis to inspect semantic reasoning.
                       </div>
-                      <p className="mt-0.5 text-[#686868]">
-                        Displayed separately from static findings to avoid double-counting.
-                      </p>
-                      <div className="mt-3 divide-y divide-[#E4DED7]">
-                        {(aiAnalysis?.findings ?? []).length === 0 ? (
-                          <p className="py-3 text-[#686868]">No AI findings recorded yet.</p>
-                        ) : (
-                          (aiAnalysis?.findings ?? []).map((af) => (
-                            <button
-                              key={af.id}
-                              type="button"
-                              onClick={() => {
-                                void handleSelectAiFinding(af);
-                                setWorkspaceTab("workspace");
-                                setMobileWorkspacePane("code");
-                              }}
-                              className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded px-2 py-2 text-left hover:bg-[#FAF8F5]"
-                            >
-                              <div className="min-w-0">
-                                <span className="font-semibold text-[#242424]">{af.title}</span>
-                                <div className="truncate font-mono text-[11px] text-[#686868]">
-                                  {af.file_path}:{af.line_number} · {af.issue_type}
-                                </div>
+                    ) : (
+                      <div className="divide-y divide-[#EFECE7] text-xs">
+                        {(aiAnalysis?.findings ?? []).map((af) => (
+                          <button
+                            key={af.id}
+                            type="button"
+                            onClick={() => {
+                              void handleSelectAiFinding(af);
+                              setWorkspaceTab("workspace");
+                              setMobileWorkspacePane("code");
+                            }}
+                            className="flex min-h-[44px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-[#FAF9F7]"
+                          >
+                            <div className="min-w-0">
+                              <span className="font-semibold text-[#181715]">{af.title}</span>
+                              <div className="truncate font-mono text-[11px] text-[#5C5852]">
+                                {af.file_path}:{af.line_number} · {af.issue_type}
                               </div>
-                              <span
-                                className={`shrink-0 rounded border px-2 py-0.5 text-[10.5px] font-semibold ${
-                                  SEVERITY_STYLES[af.severity].badge
-                                }`}
-                              >
-                                {af.severity}
-                              </span>
-                            </button>
-                          ))
-                        )}
+                            </div>
+                            <span
+                              className={`shrink-0 rounded border px-2 py-0.5 text-[10.5px] font-medium ${
+                                SEVERITY_STYLES[af.severity].badge
+                              }`}
+                            >
+                              {af.severity}
+                            </span>
+                          </button>
+                        ))}
                       </div>
-                    </div>
+                    )}
+                  </SectionCard>
 
-                    <div className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card">
-                      <div className="flex items-center gap-2 text-sm font-semibold text-[#242424]">
-                        <ShieldAlert className="h-4 w-4 text-[#A34E2C]" />
+                  <SectionCard
+                    title={
+                      <span className="flex items-center gap-2">
+                        <ShieldAlert className="h-4 w-4 text-[#B84A24]" />
                         Static Analysis Findings ({findings.length})
+                      </span>
+                    }
+                    flush
+                  >
+                    {findings.length === 0 ? (
+                      <div className="px-4 py-6 text-xs text-[#857F77]">
+                        No static findings recorded yet.
                       </div>
-                      <div className="mt-3 divide-y divide-[#E4DED7]">
-                        {findings.length === 0 ? (
-                          <p className="py-3 text-[#686868]">No static findings recorded yet.</p>
-                        ) : (
-                          findings.map((f) => (
-                            <button
-                              key={f.id}
-                              type="button"
-                              onClick={() => {
-                                void handleSelectFinding(f);
-                                setWorkspaceTab("workspace");
-                                setMobileWorkspacePane("code");
-                              }}
-                              className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded px-2 py-2 text-left hover:bg-[#FAF8F5]"
-                            >
-                              <div className="min-w-0">
-                                <span className="font-semibold text-[#242424]">{f.title}</span>
-                                <div className="truncate font-mono text-[11px] text-[#686868]">
-                                  {f.file_path}:{f.line_number} · {f.detected_by} ({f.rule_id})
-                                </div>
+                    ) : (
+                      <div className="divide-y divide-[#EFECE7] text-xs">
+                        {findings.map((f) => (
+                          <button
+                            key={f.id}
+                            type="button"
+                            onClick={() => {
+                              void handleSelectFinding(f);
+                              setWorkspaceTab("workspace");
+                              setMobileWorkspacePane("code");
+                            }}
+                            className="flex min-h-[44px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-[#FAF9F7]"
+                          >
+                            <div className="min-w-0">
+                              <span className="font-semibold text-[#181715]">{f.title}</span>
+                              <div className="truncate font-mono text-[11px] text-[#5C5852]">
+                                {f.file_path}:{f.line_number} · {f.detected_by} ({f.rule_id})
                               </div>
-                              <span
-                                className={`shrink-0 rounded border px-2 py-0.5 text-[10.5px] font-semibold ${
-                                  SEVERITY_STYLES[f.severity].badge
-                                }`}
-                              >
-                                {f.severity}
-                              </span>
-                            </button>
-                          ))
-                        )}
+                            </div>
+                            <span
+                              className={`shrink-0 rounded border px-2 py-0.5 text-[10.5px] font-medium ${
+                                SEVERITY_STYLES[f.severity].badge
+                              }`}
+                            >
+                              {f.severity}
+                            </span>
+                          </button>
+                        ))}
                       </div>
-                    </div>
-                  </div>
-                </div>
+                    )}
+                  </SectionCard>
+                </PageContainer>
               )}
 
               {workspaceTab === "dependencies" && (
-                <div className="min-h-0 flex-1 overflow-y-auto bg-[#FAF8F5] p-4 sm:p-6">
-                  <div className="mx-auto max-w-4xl rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 sm:p-5 shadow-card text-xs">
-                    <div className="flex items-center gap-2 border-b border-[#E4DED7] pb-3 text-sm font-semibold text-[#242424]">
-                      <Package className="h-4 w-4 text-[#A34E2C]" />
-                      Parsed Dependencies ({summary?.dependencies.length ?? 0})
-                    </div>
-                    {!summary || summary.dependencies.length === 0 ? (
-                      <p className="mt-4 text-[#686868]">
-                        Run Static Scan or Complete Analysis to inspect dependencies.
-                      </p>
-                    ) : (
-                      <>
-                        <div className="mt-3 space-y-2 md:hidden">
-                          {summary.dependencies.map((dep, i) => (
-                            <div
-                              key={`${dep.name}-${dep.source}-${i}`}
-                              className="rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-2.5"
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-mono font-semibold text-[#242424]">
-                                  {dep.name}
-                                </span>
-                                <span className="text-[10px] font-semibold uppercase text-[#A34E2C]">
-                                  {dep.category}
-                                </span>
-                              </div>
-                              <div className="mt-1 font-mono text-[11px] text-[#686868]">
-                                Source: {dep.source} {dep.spec ? `· Spec: ${dep.spec}` : ""}
-                              </div>
+                <PageContainer>
+                  {!summary || summary.dependencies.length === 0 ? (
+                    <EmptyState
+                      icon={Package}
+                      title="No dependencies parsed yet"
+                      description="Run Static Scan or Complete Pipeline to parse AST imports and declared requirements."
+                      action={{
+                        label: "Run Static Scan",
+                        onClick: () => void handleRunAnalysis(),
+                        disabled: isAnalyzing,
+                      }}
+                    />
+                  ) : (
+                    <SectionCard
+                      title={
+                        <span className="flex items-center gap-2">
+                          <Package className="h-4 w-4 text-[#B84A24]" />
+                          Parsed Dependencies ({summary.dependencies.length})
+                        </span>
+                      }
+                      flush
+                    >
+                      <div className="divide-y divide-[#EFECE7] md:hidden text-xs">
+                        {summary.dependencies.map((dep, i) => (
+                          <div key={`${dep.name}-${dep.source}-${i}`} className="p-3.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono font-semibold text-[#181715]">
+                                {dep.name}
+                              </span>
+                              <span className="text-[10px] font-semibold uppercase text-[#B84A24]">
+                                {dep.category}
+                              </span>
                             </div>
-                          ))}
-                        </div>
+                            <div className="mt-1 font-mono text-[11px] text-[#5C5852]">
+                              Source: {dep.source} {dep.spec ? `· Spec: ${dep.spec}` : ""}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
 
-                        <div className="hidden overflow-x-auto md:block">
-                          <table className="mt-3 w-full text-left">
-                            <thead className="border-b border-[#E4DED7] text-[#686868]">
-                              <tr>
-                                <th className="py-2 pr-3">Name</th>
-                                <th className="py-2 pr-3">Category</th>
-                                <th className="py-2 pr-3">Source</th>
-                                <th className="py-2">Spec</th>
+                      <div className="hidden overflow-x-auto md:block">
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b border-[#E6E2DC] bg-[#FAF9F7] text-[11px] font-medium text-[#5C5852]">
+                            <tr>
+                              <th className="px-4 py-2.5">Name</th>
+                              <th className="px-4 py-2.5">Category</th>
+                              <th className="px-4 py-2.5">Source</th>
+                              <th className="px-4 py-2.5">Spec</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#EFECE7]">
+                            {summary.dependencies.map((dep, i) => (
+                              <tr key={`${dep.name}-${dep.source}-${i}`} className="hover:bg-[#FAF9F7]">
+                                <td className="px-4 py-2 font-mono font-semibold text-[#181715]">
+                                  {dep.name}
+                                </td>
+                                <td className="px-4 py-2 text-[10.5px] font-semibold uppercase text-[#B84A24]">
+                                  {dep.category}
+                                </td>
+                                <td className="px-4 py-2 font-mono text-[#5C5852]">{dep.source}</td>
+                                <td className="px-4 py-2 font-mono text-[#857F77]">
+                                  {dep.spec ?? "—"}
+                                </td>
                               </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[#E4DED7]">
-                              {summary.dependencies.map((dep, i) => (
-                                <tr key={`${dep.name}-${dep.source}-${i}`}>
-                                  <td className="py-1.5 pr-3 font-mono font-semibold text-[#242424]">
-                                    {dep.name}
-                                  </td>
-                                  <td className="py-1.5 pr-3 text-[10.5px] font-semibold uppercase text-[#A34E2C]">
-                                    {dep.category}
-                                  </td>
-                                  <td className="py-1.5 pr-3 font-mono text-[#686868]">{dep.source}</td>
-                                  <td className="py-1.5 font-mono text-[#686868]">
-                                    {dep.spec ?? "—"}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                </div>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </SectionCard>
+                  )}
+                </PageContainer>
               )}
             </div>
           )}
@@ -966,6 +965,7 @@ export function App() {
                 setWorkspaceTab("workspace");
                 setMobileWorkspacePane("code");
               }}
+              onNavigateOverview={() => setActiveSection("overview")}
             />
           )}
 
@@ -988,6 +988,7 @@ export function App() {
                 void handleDebugTestRun(runId, consent, testResultId)
               }
               onNavigateFixVerification={() => setActiveSection("fix_verification")}
+              onNavigateOverview={() => setActiveSection("overview")}
             />
           )}
 
@@ -1000,6 +1001,8 @@ export function App() {
               onVerifyFix={(proposal, approval) =>
                 void handleVerifyFixInSandbox(proposal, approval)
               }
+              onNavigateTestRunner={() => setActiveSection("test_runner")}
+              onNavigateOverview={() => setActiveSection("overview")}
             />
           )}
 
@@ -1008,6 +1011,10 @@ export function App() {
               learningPatterns={learningPatterns}
               learningStats={learningStats}
               onSubmitFeedback={(id, fb) => void handleLearningFeedback(id, fb)}
+              onNavigateAction={() =>
+                setActiveSection(activeProject ? "fix_verification" : "overview")
+              }
+              actionLabel={activeProject ? "Go to Fix Verification" : "Open Overview"}
             />
           )}
 
@@ -1020,14 +1027,15 @@ export function App() {
                 if (activeProject) void refreshQualityReport(activeProject.id);
               }}
               onExportReport={exportReport}
+              onNavigateOverview={() => setActiveSection("overview")}
             />
           )}
-        </div>
-      </div>
+      </AppShell>
 
       <ImportModal
         open={importModalOpen}
         isImporting={isImporting}
+        hasExistingDemo={projects.some((p) => p.source_type === "demo")}
         onClose={() => setImportModalOpen(false)}
         onUploadZip={async (file) => {
           const ok = await handleUploadZip(file);
@@ -1045,10 +1053,12 @@ export function App() {
           }
           return ok;
         }}
-        onLoadDemo={async () => {
-          await handleLoadDemo();
-          setActiveSection("workspace");
-          setWorkspaceTab("workspace");
+        onLoadDemo={async (opts) => {
+          const proj = await handleLoadDemo(opts);
+          if (proj) {
+            setActiveSection("workspace");
+            setWorkspaceTab("workspace");
+          }
         }}
       />
 
@@ -1083,7 +1093,7 @@ export function App() {
         onSyncProject={loadProjectWorkspace}
         onRunningChange={setIsPipelineRunning}
       />
-    </div>
+    </>
   );
 }
 

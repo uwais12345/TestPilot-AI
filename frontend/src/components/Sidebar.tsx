@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 import {
   BrainCircuit,
-  ChartNoAxesCombined,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   Code2,
   Database,
+  FileBarChart2,
   Home,
-  PanelLeftClose,
-  PanelLeftOpen,
   Play,
   X,
 } from "lucide-react";
@@ -35,19 +35,34 @@ interface SidebarProps {
   runnerStatus: RunnerStatusResponse | null;
 }
 
-const NAV_ITEMS: Array<{
-  id: NavSection;
-  label: string;
-  icon: typeof Home;
-  requiresProject?: boolean;
-}> = [
-  { id: "overview", label: "Overview", icon: Home },
-  { id: "workspace", label: "Code Workspace", icon: Code2, requiresProject: true },
-  { id: "ai_analysis", label: "AI Analysis", icon: BrainCircuit, requiresProject: true },
-  { id: "test_runner", label: "Test Runner", icon: Play, requiresProject: true },
-  { id: "fix_verification", label: "Fix Verification", icon: ClipboardCheck, requiresProject: true },
-  { id: "learning_memory", label: "Learning Memory", icon: Database },
-  { id: "quality_reports", label: "Quality Reports", icon: ChartNoAxesCombined, requiresProject: true },
+interface NavGroup {
+  heading: string;
+  items: { id: NavSection; label: string; icon: typeof Home; requiresProject?: boolean }[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    heading: "Workspace",
+    items: [
+      { id: "overview", label: "Overview", icon: Home },
+      { id: "workspace", label: "Code Workspace", icon: Code2, requiresProject: true },
+      { id: "ai_analysis", label: "AI Analysis", icon: BrainCircuit, requiresProject: true },
+    ],
+  },
+  {
+    heading: "Verification",
+    items: [
+      { id: "test_runner", label: "Test Runner", icon: Play, requiresProject: true },
+      { id: "fix_verification", label: "Fix Verification", icon: ClipboardCheck, requiresProject: true },
+    ],
+  },
+  {
+    heading: "Intelligence",
+    items: [
+      { id: "learning_memory", label: "Learning Memory", icon: Database },
+      { id: "quality_reports", label: "Quality Reports", icon: FileBarChart2, requiresProject: true },
+    ],
+  },
 ];
 
 export function Sidebar({
@@ -71,194 +86,184 @@ export function Sidebar({
     return () => window.removeEventListener("keydown", onKey);
   }, [mobileOpen, onCloseMobile]);
 
-  const groqState =
-    backendStatus === "checking"
-      ? "Checking"
-      : aiStatus?.connected
-        ? "Connected"
-        : "Unavailable";
-  const dockerState =
-    backendStatus === "checking"
-      ? "Checking"
-      : runnerStatus?.docker_available && runnerStatus?.image_ready
-        ? "Ready"
-        : "Unavailable";
-  const apiState =
-    backendStatus === "checking"
-      ? "Checking"
-      : backendStatus === "connected"
-        ? "Connected"
-        : "Unavailable";
+  const groqReady = Boolean(aiStatus?.configured && aiStatus?.connected);
+  const dockerReady = Boolean(runnerStatus?.docker_available && runnerStatus?.image_ready);
 
-  const navContent = (isDrawer: boolean) => (
-    <div className="flex h-full flex-col justify-between">
-      <div className="p-2">
-        <div
-          className={`mb-2 flex items-center ${
-            !isDrawer && collapsed ? "justify-center" : "justify-between px-2"
-          }`}
-        >
-          {(isDrawer || !collapsed) && (
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#686868]">
-              Navigation
-            </span>
-          )}
-          {isDrawer ? (
-            <button
-              type="button"
-              onClick={onCloseMobile}
-              aria-label="Close navigation menu"
-              className="flex h-11 w-11 items-center justify-center rounded-[6px] text-[#686868] hover:bg-[#E4DED7]/60 hover:text-[#242424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A34E2C]"
-            >
-              <X className="h-4 w-4" />
-            </button>
+  const renderNav = (isMobileDrawer: boolean) => {
+    const compact = collapsed && !isMobileDrawer;
+    return (
+      <>
+        <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-4" aria-label="Primary navigation">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.heading}>
+              {!compact && (
+                <div className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#857F77]">
+                  {group.heading}
+                </div>
+              )}
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeSection === item.id;
+                  const locked = Boolean(item.requiresProject && !hasActiveProject);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      disabled={locked}
+                      onClick={() => {
+                        onSelectSection(item.id);
+                        if (isMobileDrawer) onCloseMobile();
+                      }}
+                      title={
+                        locked
+                          ? "Import or select a project first"
+                          : compact
+                            ? item.label
+                            : undefined
+                      }
+                      aria-current={active ? "page" : undefined}
+                      className={`relative flex w-full items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] transition-colors ${
+                        isMobileDrawer ? "min-h-[44px]" : "min-h-[34px]"
+                      } ${
+                        compact ? "justify-center px-0" : ""
+                      } ${
+                        locked
+                          ? "cursor-not-allowed text-[#A8A199]"
+                          : active
+                            ? "border border-[#E6E2DC] bg-[#FFFFFF] font-semibold text-[#181715] shadow-card"
+                            : "border border-transparent font-medium text-[#5C5852] hover:bg-[#ECE8E1]/70 hover:text-[#181715]"
+                      }`}
+                    >
+                      {active && !compact && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-[#B84A24]"
+                        />
+                      )}
+                      <Icon
+                        className={`h-4 w-4 shrink-0 ${
+                          active ? "text-[#B84A24]" : locked ? "text-[#B9B2AA]" : "text-[#66615B]"
+                        }`}
+                      />
+                      {!compact && <span className="truncate">{item.label}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        <div className="border-t border-[#E6E2DC] px-2.5 py-2.5 text-[11px]">
+          {!compact ? (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[#5C5852]">
+                <span>Backend API</span>
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-medium text-[#181715]">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      backendStatus === "connected"
+                        ? "bg-[#15803D]"
+                        : backendStatus === "checking"
+                          ? "bg-[#B54708]"
+                          : "bg-[#B42318]"
+                    }`}
+                  />
+                  {backendStatus === "connected"
+                    ? "Online"
+                    : backendStatus === "checking"
+                      ? "Checking"
+                      : "Offline"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[#5C5852]">
+                <span>Groq Reasoning</span>
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-medium text-[#181715]">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${groqReady ? "bg-[#15803D]" : "bg-[#B54708]"}`}
+                  />
+                  {groqReady ? "Ready" : "Check key"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[#5C5852]">
+                <span>Docker Sandbox</span>
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-medium text-[#181715]">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      dockerReady ? "bg-[#15803D]" : "bg-[#B42318]"
+                    }`}
+                  />
+                  {dockerReady ? "Isolated" : "Unavailable"}
+                </span>
+              </div>
+            </div>
           ) : (
+            <div className="flex flex-col items-center gap-2 py-1">
+              <span
+                title={`API: ${backendStatus}`}
+                className={`h-2 w-2 rounded-full ${
+                  backendStatus === "connected" ? "bg-[#15803D]" : "bg-[#B42318]"
+                }`}
+              />
+              <span
+                title={`Groq: ${groqReady ? "Ready" : "Unavailable"}`}
+                className={`h-2 w-2 rounded-full ${groqReady ? "bg-[#15803D]" : "bg-[#B54708]"}`}
+              />
+              <span
+                title={`Docker: ${dockerReady ? "Ready" : "Unavailable"}`}
+                className={`h-2 w-2 rounded-full ${dockerReady ? "bg-[#15803D]" : "bg-[#B42318]"}`}
+              />
+            </div>
+          )}
+
+          {!isMobileDrawer && (
             <button
               type="button"
               onClick={onToggleCollapse}
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="rounded-[6px] p-1.5 text-[#686868] transition-colors hover:bg-[#E4DED7]/60 hover:text-[#242424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A34E2C]"
+              className="mt-2.5 flex min-h-[30px] w-full items-center justify-center rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] text-[#5C5852] transition-colors hover:bg-[#FAF9F7] hover:text-[#181715]"
             >
-              {collapsed ? (
-                <PanelLeftOpen className="h-4 w-4" />
-              ) : (
-                <PanelLeftClose className="h-4 w-4" />
-              )}
+              {collapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
             </button>
           )}
         </div>
-
-        <nav aria-label="Primary Navigation" className="space-y-0.5">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeSection === item.id;
-            const locked = Boolean(item.requiresProject && !hasActiveProject);
-            return (
-              <button
-                key={item.id}
-                type="button"
-                disabled={locked}
-                onClick={() => {
-                  onSelectSection(item.id);
-                  if (isDrawer) onCloseMobile();
-                }}
-                title={locked ? `${item.label} (import a project first)` : item.label}
-                aria-current={active ? "page" : undefined}
-                className={`flex w-full items-center gap-2.5 rounded-[6px] px-2.5 text-[13.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A34E2C] ${
-                  isDrawer ? "min-h-[44px] py-2" : "py-2"
-                } ${!isDrawer && collapsed ? "justify-center" : ""} ${
-                  active
-                    ? "bg-[#A34E2C] text-white"
-                    : locked
-                      ? "cursor-not-allowed text-[#686868]/50"
-                      : "text-[#242424] hover:bg-[#E4DED7]/60"
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                {(isDrawer || !collapsed) && <span className="truncate">{item.label}</span>}
-              </button>
-            );
-          })}
-        </nav>
-      </div>
-
-      {/* Compact System Health Footer */}
-      <div className="border-t border-[#E4DED7] p-3">
-        {!isDrawer && collapsed ? (
-          <div
-            className="flex flex-col items-center gap-2"
-            title={`Groq: ${groqState} | Docker: ${dockerState} | Backend: ${apiState}`}
-          >
-            <span
-              className={`h-2 w-2 rounded-full ${
-                groqState === "Connected" ? "bg-[#237A45]" : "bg-[#A66B12]"
-              }`}
-            />
-            <span
-              className={`h-2 w-2 rounded-full ${
-                dockerState === "Ready" ? "bg-[#237A45]" : "bg-[#A66B12]"
-              }`}
-            />
-            <span
-              className={`h-2 w-2 rounded-full ${
-                apiState === "Connected" ? "bg-[#237A45]" : "bg-[#B42318]"
-              }`}
-            />
-          </div>
-        ) : (
-          <div className="space-y-1.5 text-[12px]">
-            <div className="flex items-center justify-between">
-              <span className="text-[#686868]">Groq AI</span>
-              <span className="flex items-center gap-1.5 font-medium text-[#242424]">
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    groqState === "Connected"
-                      ? "bg-[#237A45]"
-                      : groqState === "Checking"
-                        ? "bg-[#A66B12]"
-                        : "bg-[#B42318]"
-                  }`}
-                />
-                {groqState}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[#686868]">Docker</span>
-              <span className="flex items-center gap-1.5 font-medium text-[#242424]">
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    dockerState === "Ready"
-                      ? "bg-[#237A45]"
-                      : dockerState === "Checking"
-                        ? "bg-[#A66B12]"
-                        : "bg-[#B42318]"
-                  }`}
-                />
-                {dockerState}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[#686868]">Backend</span>
-              <span className="flex items-center gap-1.5 font-medium text-[#242424]">
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    apiState === "Connected"
-                      ? "bg-[#237A45]"
-                      : apiState === "Checking"
-                        ? "bg-[#A66B12]"
-                        : "bg-[#B42318]"
-                  }`}
-                />
-                {apiState}
-              </span>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
+      </>
+    );
+  };
 
   return (
     <>
-      {/* Desktop & Tablet Sidebar */}
       <aside
-        className={`no-print hidden shrink-0 flex-col border-r border-[#E4DED7] bg-[#F4F1ED] text-[#242424] transition-all duration-150 md:flex ${
-          collapsed ? "w-[56px]" : "w-[216px]"
+        className={`no-print hidden md:flex shrink-0 flex-col border-r border-[#E6E2DC] bg-[#F4F2EE] transition-[width] duration-150 ${
+          collapsed ? "w-[56px]" : "w-[220px]"
         }`}
       >
-        {navContent(false)}
+        {renderNav(false)}
       </aside>
 
-      {/* Mobile Slide-Over Navigation Drawer */}
       {mobileOpen && (
-        <div className="no-print fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true" aria-label="Navigation Drawer">
+        <div className="no-print fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
           <div
-            className="fixed inset-0 bg-[#242424]/40 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-[#181715]/35 backdrop-blur-[1px]"
             onClick={onCloseMobile}
+            aria-hidden="true"
           />
-          <aside className="relative z-10 flex h-full w-64 max-w-[80vw] flex-col border-r border-[#E4DED7] bg-[#F4F1ED] text-[#242424] shadow-modal">
-            {navContent(true)}
+          <aside className="relative z-10 flex h-full w-64 max-w-[82vw] flex-col border-r border-[#E6E2DC] bg-[#F4F2EE] shadow-modal">
+            <div className="flex h-[52px] items-center justify-between border-b border-[#E6E2DC] bg-[#FFFFFF] px-3.5">
+              <span className="text-sm font-semibold tracking-tight text-[#181715]">
+                TestPilot<span className="ml-1 text-[#B84A24]">AI</span>
+              </span>
+              <button
+                type="button"
+                onClick={onCloseMobile}
+                aria-label="Close navigation menu"
+                className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[6px] text-[#5C5852] hover:bg-[#F4F2EE]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {renderNav(true)}
           </aside>
         </div>
       )}

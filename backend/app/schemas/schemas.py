@@ -16,8 +16,21 @@ class ProjectImportRequest(BaseModel):
     repo_url: str = Field(..., min_length=1, max_length=1024)
 
 
+class ProjectRenameRequest(BaseModel):
+    """Request payload for safely renaming an imported project workspace."""
+
+    name: str = Field(..., min_length=1, max_length=120)
+
+
+class ProjectDeleteResponse(BaseModel):
+    """Confirmation payload after deleting a project and its isolated workspace."""
+
+    deleted: bool
+    project_id: str
+
+
 class ProjectResponse(BaseModel):
-    """Persisted project representation."""
+    """Persisted project representation with real SQLite execution counters."""
 
     id: str
     name: str
@@ -25,6 +38,13 @@ class ProjectResponse(BaseModel):
     source_url: Optional[str] = None
     status: str
     created_at: datetime
+    static_findings_count: int = 0
+    ai_findings_count: int = 0
+    latest_test_passed: Optional[int] = None
+    latest_test_total: Optional[int] = None
+    latest_coverage_percentage: Optional[float] = None
+    latest_verification_status: Optional[str] = None
+    last_analyzed_at: Optional[datetime] = None
 
     model_config = {"from_attributes": True}
 

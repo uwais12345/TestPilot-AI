@@ -7,19 +7,19 @@ export const SEVERITY_STYLES: Record<
   { badge: string; dot: string; border: string }
 > = {
   Critical: {
-    badge: "bg-[#FEF2F2] text-[#B42318] border-[#FECACA]",
+    badge: "bg-[#FEF3F2] text-[#B42318] border-[#FECDCA]",
     dot: "bg-[#B42318]",
-    border: "border-[#FECACA]",
+    border: "border-[#FECDCA]",
   },
   High: {
-    badge: "bg-[#FFF7ED] text-[#A66B12] border-[#FED7AA]",
-    dot: "bg-[#A66B12]",
+    badge: "bg-[#FFF7ED] text-[#B54708] border-[#FED7AA]",
+    dot: "bg-[#B54708]",
     border: "border-[#FED7AA]",
   },
   Medium: {
-    badge: "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]",
-    dot: "bg-[#A66B12]",
-    border: "border-[#FDE68A]",
+    badge: "bg-[#FFFAEB] text-[#854D0E] border-[#FEDF89]",
+    dot: "bg-[#B54708]",
+    border: "border-[#FEDF89]",
   },
   Low: {
     badge: "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]",
@@ -27,9 +27,9 @@ export const SEVERITY_STYLES: Record<
     border: "border-[#BFDBFE]",
   },
   Info: {
-    badge: "bg-[#F4F1ED] text-[#686868] border-[#E4DED7]",
-    dot: "bg-[#686868]",
-    border: "border-[#E4DED7]",
+    badge: "bg-[#F4F2EE] text-[#5C5852] border-[#E6E2DC]",
+    dot: "bg-[#857F77]",
+    border: "border-[#E6E2DC]",
   },
 };
 

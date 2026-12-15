@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import {
   Activity,
-  AlertTriangle,
   BrainCircuit,
   Check,
   CheckCircle2,
@@ -9,11 +8,10 @@ import {
   ChevronRight,
   Copy,
   FlaskConical,
+  FolderOpen,
   Loader2,
   Play,
-  Search,
   SkipForward,
-  X,
   XCircle,
 } from "lucide-react";
 import type {
@@ -24,6 +22,17 @@ import type {
   RunnerStatusResponse,
   TestRunResponse,
 } from "../types/api";
+import {
+  ActionToolbar,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  MetricCard,
+  PageContainer,
+  PageHeader,
+  ResponsiveGrid,
+  SectionCard,
+} from "./layout";
 
 interface TestRunnerScreenProps {
   project: Project | null;
@@ -41,7 +50,10 @@ interface TestRunnerScreenProps {
   onSelectTestRun: (run: TestRunResponse) => void;
   onDebugTestRun: (runId: string, consent: boolean, testResultId?: string | null) => void;
   onNavigateFixVerification: () => void;
+  onNavigateOverview: () => void;
 }
+
+type RunnerTab = "results" | "coverage" | "suites";
 
 export function TestRunnerScreen({
   project,
@@ -59,9 +71,11 @@ export function TestRunnerScreen({
   onSelectTestRun,
   onDebugTestRun,
   onNavigateFixVerification,
+  onNavigateOverview,
 }: TestRunnerScreenProps) {
+  const [activeTab, setActiveTab] = useState<RunnerTab>("results");
   const [expandedTraceIds, setExpandedTraceIds] = useState<Set<string>>(new Set());
-  const [expandedGenIds, setExpandedGenIds] = useState<Set<string>>(new Set());
+  const [selectedSuiteId, setSelectedSuiteId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [debugConsent, setDebugConsent] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -83,9 +97,25 @@ export function TestRunnerScreen({
 
   if (!project) {
     return (
-      <div className="flex flex-1 items-center justify-center bg-[#FAF8F5] p-6 text-center text-sm text-[#686868]">
-        Import or load a project from Overview to generate and run Pytest suites inside Docker.
-      </div>
+      <PageContainer
+        header={
+          <PageHeader
+            title="Automated Tests & Sandbox Execution"
+            description="Synthesize contract-aligned Pytest suites and execute them inside isolated Docker containers."
+          />
+        }
+      >
+        <EmptyState
+          icon={Play}
+          title="No project selected"
+          description="Import or select a Python project from Overview before generating Pytest suites or executing sandbox tests."
+          action={{
+            label: "Go to Overview",
+            icon: FolderOpen,
+            onClick: onNavigateOverview,
+          }}
+        />
+      </PageContainer>
     );
   }
 
@@ -102,6 +132,9 @@ export function TestRunnerScreen({
       ? Math.round((activeTestRun.passed / activeTestRun.total_tests) * 100)
       : null;
 
+  const activeSuite =
+    generatedTests.find((t) => t.id === selectedSuiteId) ?? generatedTests[0] ?? null;
+
   const toggleTrace = (id: string) => {
     setExpandedTraceIds((prev) => {
       const next = new Set(prev);
@@ -111,549 +144,593 @@ export function TestRunnerScreen({
     });
   };
 
-  const toggleGenPreview = (id: string) => {
-    setExpandedGenIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const copyCode = async (id: string, code: string) => {
+  const copySuite = async (id: string, code: string) => {
     try {
       await navigator.clipboard.writeText(code);
       setCopiedId(id);
-      setTimeout(() => setCopiedId(null), 1500);
+      setTimeout(() => setCopiedId(null), 1800);
     } catch {
       // Clipboard unavailable
     }
   };
 
+  const notices = (
+    <>
+      {(isGeneratingTests || isRunningTests || isDebugging) && (
+        <LoadingState
+          variant="cards"
+          message={
+            isRunningTests
+              ? "Executing Pytest and Coverage.py inside isolated Docker container..."
+              : isGeneratingTests
+                ? "Synthesizing contract-aligned Pytest suites via Groq AI..."
+                : "Analyzing test failure tracebacks in compact batches via Groq AI (handles 8,000 TPM rate limits)..."
+          }
+        />
+      )}
+      {!dockerReady && (
+        <ErrorState
+          message={`Docker runner unavailable: ${runnerStatus?.error || "Host execution is permanently blocked for security."}`}
+        />
+      )}
+    </>
+  );
+
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-[#FAF8F5] p-4 sm:p-6">
-      <div className="mx-auto max-w-6xl space-y-4">
-        <section className="flex flex-col justify-between gap-4 rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card sm:flex-row sm:items-center sm:p-5">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-[20px] font-semibold text-[#242424] sm:text-[22px]">
-                Test Runner
-              </h1>
-              <span
-                className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${
-                  dockerReady
-                    ? "border-[#C7DEC7] bg-[#F0F9F2] text-[#237A45]"
-                    : "border-[#FECACA] bg-[#FEF2F2] text-[#B42318]"
-                }`}
-              >
-                {dockerReady ? `Docker Ready (${runnerStatus?.runner_image})` : "Docker Unavailable"}
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-[#686868]">
-              Isolated Linux sandbox (--network none, 512 MB RAM, 1 CPU, read-only source).
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={isGeneratingTests || isRunningTests}
-              onClick={() => onGenerateTests(null)}
-              className="flex min-h-[44px] items-center gap-1.5 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-3.5 py-2 text-xs font-semibold text-[#242424] hover:bg-[#F4F1ED] disabled:opacity-50"
+    <PageContainer
+      header={
+        <PageHeader
+          title="Automated Tests & Sandbox Execution"
+          badge={
+            <span
+              className={`rounded-[5px] border px-2 py-0.5 font-mono text-[10.5px] font-medium ${
+                dockerReady
+                  ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                  : "border-[#FECDCA] bg-[#FEF3F2] text-[#B42318]"
+              }`}
             >
-              {isGeneratingTests ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <FlaskConical className="h-3.5 w-3.5 text-[#A34E2C]" />
-              )}
-              {isGeneratingTests ? "Generating Tests..." : "Generate Pytest Suite"}
-            </button>
-            <button
-              type="button"
-              disabled={!dockerReady || isRunningTests || isGeneratingTests}
-              onClick={onOpenExecutionModal}
-              className="flex min-h-[44px] items-center gap-1.5 rounded-[6px] bg-[#A34E2C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#8D4023] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {isRunningTests ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Play className="h-3.5 w-3.5" />
-              )}
-              {isRunningTests ? "Running in Docker..." : "Run Selected Tests"}
-            </button>
-          </div>
-        </section>
-
-        {(isGeneratingTests || isRunningTests) && (
-          <div className="flex items-center gap-2.5 rounded-[8px] border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-xs font-medium text-[#A66B12]">
-            <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-            <span>
-              {isGeneratingTests
-                ? "Generating behaviour-driven Pytest suites from documentation and AST symbols..."
-                : "Executing selected tests inside ephemeral Docker container (--network none)..."}
+              {dockerReady
+                ? `${runnerStatus?.runner_image ?? "testpilot-runner:py312"} · --network none`
+                : "Docker Unavailable"}
             </span>
-          </div>
-        )}
+          }
+          description={`${existingTestFunctions.length} developer test(s) detected · ${generatedTests.length} AI-generated Pytest module(s) · Ephemeral 512 MB / 1 CPU isolation`}
+          actions={
+            <>
+              <button
+                type="button"
+                disabled={isGeneratingTests || isRunningTests}
+                onClick={() => onGenerateTests(null)}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE] disabled:opacity-50"
+              >
+                {isGeneratingTests ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <FlaskConical className="h-3.5 w-3.5 text-[#B84A24]" />
+                )}
+                {isGeneratingTests ? "Generating..." : "Generate Pytest"}
+              </button>
+              <button
+                type="button"
+                disabled={!dockerReady || isRunningTests}
+                onClick={onOpenExecutionModal}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-1.5 text-xs font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
+              >
+                {isRunningTests ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                )}
+                {isRunningTests ? "Executing..." : "Run in Docker"}
+              </button>
+            </>
+          }
+        />
+      }
+      notices={notices}
+    >
+      {/* Pass Rate & Measured Coverage Strip */}
+      <SectionCard flush>
+        <ResponsiveGrid cols={4} divided>
+          <MetricCard
+            label="Test Pass Rate"
+            value={passRate !== null ? `${passRate}%` : "Not executed"}
+            supporting={
+              activeTestRun ? `${activeTestRun.passed}/${activeTestRun.total_tests} passed` : undefined
+            }
+          />
+          <MetricCard
+            label="Failed / Errored"
+            value={activeTestRun ? activeTestRun.failed + activeTestRun.errors : "—"}
+            tone={
+              activeTestRun && activeTestRun.failed + activeTestRun.errors > 0
+                ? "danger"
+                : "default"
+            }
+            supporting={
+              activeTestRun && activeTestRun.skipped > 0
+                ? `${activeTestRun.skipped} skipped`
+                : undefined
+            }
+          />
+          <MetricCard
+            label="Line Coverage"
+            value={
+              activeTestRun && activeTestRun.coverage_percentage !== null
+                ? `${activeTestRun.coverage_percentage.toFixed(1)}%`
+                : "Unavailable"
+            }
+            tone="accent"
+            supporting={
+              activeTestRun?.coverage_report
+                ? `${activeTestRun.coverage_report.covered_statements}/${activeTestRun.coverage_report.total_statements} lines`
+                : undefined
+            }
+          />
+          <MetricCard
+            label="Execution Time"
+            value={activeTestRun ? `${(activeTestRun.duration_ms / 1000).toFixed(2)}s` : "—"}
+            supporting={activeTestRun ? `exit ${activeTestRun.exit_code ?? "?"}` : undefined}
+          />
+        </ResponsiveGrid>
+      </SectionCard>
 
-        {!dockerReady && runnerStatus?.error && (
-          <div className="flex items-start gap-2 rounded-[8px] border border-[#FECACA] bg-[#FEF2F2] p-4 text-xs text-[#B42318]">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <div>
-              <p className="font-semibold">Docker Runner Unavailable</p>
-              <p className="mt-0.5">{runnerStatus.error}</p>
-            </div>
-          </div>
-        )}
-
-        {/* Inventory: Developer vs AI-Generated Tests */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <section className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card">
-            <h2 className="text-[15px] font-semibold text-[#242424]">
-              Developer Tests ({existingTestFunctions.length} symbols)
-            </h2>
-            <div className="mt-2.5 max-h-48 overflow-y-auto space-y-1.5">
-              {existingTestFunctions.length === 0 ? (
-                <p className="text-xs text-[#686868]">
-                  Run static analysis to inventory repository test files.
-                </p>
-              ) : (
-                existingTestFunctions.map((fn, i) => (
-                  <div
-                    key={`${fn.file_path}-${fn.name}-${i}`}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#E4DED7] bg-[#FAF8F5] px-2.5 py-1.5 text-xs"
-                  >
-                    <span className="truncate font-mono font-medium text-[#242424]">{fn.name}</span>
-                    <span className="font-mono text-[11px] text-[#686868]">
-                      {fn.file_path}:{fn.line_number}
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
-          </section>
-
-          <section className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card">
-            <h2 className="text-[15px] font-semibold text-[#242424]">
-              AI-Generated Suites ({generatedTests.length})
-            </h2>
-            <div className="mt-2.5 max-h-64 overflow-y-auto space-y-2">
-              {generatedTests.length === 0 ? (
-                <p className="text-xs text-[#686868]">No AI-generated Pytest suites yet.</p>
-              ) : (
-                generatedTests.map((suite) => {
-                  const previewOpen = expandedGenIds.has(suite.id);
-                  return (
-                    <div
-                      key={suite.id}
-                      className="rounded border border-[#E4DED7] bg-[#FAF8F5] p-3 text-xs"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="truncate font-mono font-semibold text-[#242424]">
-                              {suite.test_file_name}
-                            </span>
-                            <span
-                              className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
-                                suite.syntax_valid
-                                  ? "border-[#C7DEC7] bg-[#F0F9F2] text-[#237A45]"
-                                  : "border-[#FECACA] bg-[#FEF2F2] text-[#B42318]"
-                              }`}
-                            >
-                              {suite.syntax_valid ? "AST Valid" : "Syntax Error"}
-                            </span>
-                            {suite.test_cases.some((c) => c.needs_review) && (
-                              <span className="rounded border border-[#FDE68A] bg-[#FFFBEB] px-1.5 py-0.5 text-[10px] font-semibold text-[#A66B12]">
-                                Needs Review
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-0.5 text-[11px] text-[#686868]">
-                            Target: {suite.target_file} · {suite.test_cases.length} cases ·{" "}
-                            {suite.model_used}
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => toggleGenPreview(suite.id)}
-                            className="rounded border border-[#E4DED7] bg-[#FFFFFF] px-2 py-1 text-[11px] font-medium text-[#242424] hover:bg-[#F4F1ED]"
-                          >
-                            {previewOpen ? "Hide Code" : "Inspect"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void copyCode(suite.id, suite.test_code)}
-                            className="flex items-center gap-1 rounded border border-[#E4DED7] bg-[#FFFFFF] px-2 py-1 text-[11px] font-medium text-[#242424] hover:bg-[#F4F1ED]"
-                          >
-                            {copiedId === suite.id ? (
-                              <Check className="h-3 w-3 text-[#237A45]" />
-                            ) : (
-                              <Copy className="h-3 w-3" />
-                            )}
-                            Copy
-                          </button>
-                        </div>
-                      </div>
-                      {suite.syntax_error && (
-                        <p className="mt-1 text-[10.5px] text-[#A66B12]">{suite.syntax_error}</p>
-                      )}
-                      {previewOpen && (
-                        <pre className="mt-2 max-h-56 overflow-auto rounded border border-[#E4DED7] bg-[#FFFFFF] p-2.5 font-mono text-[11px] text-[#242424]">
-                          {suite.test_code}
-                        </pre>
-                      )}
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </section>
+      {/* Sub-navigation Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E2DC]">
+        <div className="flex items-center gap-1 overflow-x-auto">
+          {(
+            [
+              { id: "results", label: `Check Results (${activeTestRun?.results.length ?? 0})` },
+              {
+                id: "coverage",
+                label: `Coverage (${activeTestRun?.coverage_report?.files.length ?? 0})`,
+              },
+              { id: "suites", label: `Generated Suites (${generatedTests.length})` },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`shrink-0 border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
+                activeTab === t.id
+                  ? "border-[#B84A24] text-[#181715]"
+                  : "border-transparent text-[#5C5852] hover:text-[#181715]"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
 
-        {/* Executed Run Details */}
-        <section className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 shadow-card space-y-4 sm:p-5">
-          <div className="flex flex-col justify-between gap-3 border-b border-[#E4DED7] pb-3 sm:flex-row sm:items-center">
-            <div>
-              <h2 className="text-[15px] font-semibold text-[#242424]">
-                Execution Results &amp; Coverage
-              </h2>
-              <p className="text-xs text-[#686868]">
-                Pass rate and source coverage are measured independently from JUnit XML and
-                Coverage.py.
-              </p>
-            </div>
-            {testRuns.length > 0 && (
-              <select
-                value={activeTestRun?.id ?? ""}
-                onChange={(e) => {
-                  const found = testRuns.find((r) => r.id === e.target.value);
-                  if (found) onSelectTestRun(found);
-                }}
-                aria-label="Select executed test run"
-                className="min-h-[40px] w-full rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] px-3 py-1.5 text-xs font-medium text-[#242424] sm:w-auto"
-              >
-                {testRuns.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {new Date(r.started_at).toLocaleString()} — {r.passed}/{r.total_tests} passed (
-                    {r.coverage_percentage !== null
-                      ? `${r.coverage_percentage.toFixed(1)}% cov`
-                      : "no cov"}
-                    )
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
+        {testRuns.length > 0 && (
+          <select
+            value={activeTestRun?.id ?? ""}
+            onChange={(e) => {
+              const found = testRuns.find((r) => r.id === e.target.value);
+              if (found) onSelectTestRun(found);
+            }}
+            aria-label="Select historical test run"
+            className="mb-1.5 min-h-[32px] rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 font-mono text-[11px] text-[#181715]"
+          >
+            {testRuns.map((run, idx) => (
+              <option key={run.id} value={run.id}>
+                Run #{testRuns.length - idx} ({run.passed}/{run.total_tests} passed ·{" "}
+                {new Date(run.started_at).toLocaleTimeString()})
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
 
+      {/* TAB 1: CHECK RESULTS */}
+      {activeTab === "results" && (
+        <div className="space-y-4">
           {!activeTestRun ? (
-            <div className="py-8 text-center text-xs text-[#686868]">
-              No Docker test execution runs recorded yet for <strong>{project.name}</strong>.
-            </div>
+            <EmptyState
+              icon={Play}
+              title="No sandbox test run recorded yet"
+              description="Grant explicit Docker execution permission to run developer tests and AI-generated suites inside a network-disabled container."
+              action={{
+                label: "Run in Docker",
+                icon: Play,
+                disabled: !dockerReady || isRunningTests,
+                onClick: onOpenExecutionModal,
+              }}
+              secondaryAction={{
+                label: generatedTests.length > 0 ? "View Generated Suites" : "Generate Pytest Suites",
+                onClick: () =>
+                  generatedTests.length > 0 ? setActiveTab("suites") : onGenerateTests(null),
+              }}
+            />
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6 text-xs">
-                <div className="rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-3">
-                  <div className="text-[#686868]">Total / Pass Rate</div>
-                  <div className="mt-0.5 font-mono text-base font-bold text-[#242424]">
-                    {activeTestRun.total_tests}{" "}
-                    <span className="text-xs font-normal text-[#686868]">
-                      ({passRate !== null ? `${passRate}%` : "—"})
-                    </span>
-                  </div>
-                </div>
-                <div className="rounded-[6px] border border-[#C7DEC7] bg-[#F0F9F2] p-3 text-[#237A45]">
-                  <div>Passed</div>
-                  <div className="mt-0.5 font-mono text-base font-bold">{activeTestRun.passed}</div>
-                </div>
-                <div className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] p-3 text-[#B42318]">
-                  <div>Failed</div>
-                  <div className="mt-0.5 font-mono text-base font-bold">{activeTestRun.failed}</div>
-                </div>
-                <div className="rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] p-3 text-[#A66B12]">
-                  <div>Skipped</div>
-                  <div className="mt-0.5 font-mono text-base font-bold">{activeTestRun.skipped}</div>
-                </div>
-                <div className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] p-3 text-[#B42318]">
-                  <div>Errors</div>
-                  <div className="mt-0.5 font-mono text-base font-bold">{activeTestRun.errors}</div>
-                </div>
-                <div className="rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-3">
-                  <div className="text-[#686868]">Line Coverage</div>
-                  <div className="mt-0.5 font-mono text-base font-bold text-[#A34E2C]">
-                    {activeTestRun.coverage_percentage !== null
-                      ? `${activeTestRun.coverage_percentage.toFixed(1)}%`
-                      : "Unavailable"}
-                  </div>
-                </div>
-              </div>
-
               {failedTests.length > 0 && (
-                <div className="flex flex-col justify-between gap-3 rounded-[6px] border border-[#E4DED7] bg-[#F4F1ED] p-3.5 text-xs lg:flex-row lg:items-center">
-                  <div className="flex items-center gap-2">
-                    <BrainCircuit className="h-4 w-4 shrink-0 text-[#A34E2C]" />
-                    <span className="font-medium text-[#242424]">
-                      {failedTests.length} failing test case(s) ready for Groq root-cause debugging.
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <label className="flex cursor-pointer items-center gap-1.5 text-[#242424]">
-                      <input
-                        type="checkbox"
-                        checked={debugConsent}
-                        onChange={(e) => setDebugConsent(e.target.checked)}
-                        className="h-4 w-4 accent-[#A34E2C]"
-                      />
-                      Consent to send redacted traceback &amp; source to Groq
-                    </label>
-                    <button
-                      type="button"
-                      disabled={!debugConsent || isDebugging}
-                      onClick={() => onDebugTestRun(activeTestRun.id, debugConsent, null)}
-                      className="flex min-h-[40px] items-center gap-1.5 rounded-[6px] bg-[#A34E2C] px-3.5 py-1.5 font-semibold text-white hover:bg-[#8D4023] disabled:opacity-50"
-                    >
-                      {isDebugging && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      {isDebugging ? "Debugging Batches..." : "AI Debug Failures"}
-                    </button>
-                    {debugAnalysis && (
+                <SectionCard>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between text-xs">
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="font-semibold text-[#181715]">
+                        {failedTests.length} failing test case{failedTests.length > 1 ? "s" : ""} ready for AI debugging
+                      </div>
+                      <label className="flex cursor-pointer items-start gap-2 text-[11.5px] text-[#5C5852]">
+                        <input
+                          type="checkbox"
+                          checked={debugConsent}
+                          onChange={(e) => setDebugConsent(e.target.checked)}
+                          className="mt-0.5 accent-[#B84A24]"
+                        />
+                        <span>
+                          I consent to sending failing test names, tracebacks, and redacted source context to Groq AI for root-cause debugging.
+                        </span>
+                      </label>
+                    </div>
+
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      {debugAnalysis && debugAnalysis.proposals.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={onNavigateFixVerification}
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-1.5 text-xs font-medium text-[#15803D]"
+                        >
+                          Review {debugAnalysis.proposals.length} Proposal(s)
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={onNavigateFixVerification}
-                        className="min-h-[40px] rounded-[6px] border border-[#A34E2C] bg-white px-3 py-1.5 font-semibold text-[#A34E2C] hover:bg-[#FAF8F5]"
+                        disabled={!debugConsent || isDebugging}
+                        onClick={() => onDebugTestRun(activeTestRun.id, debugConsent, null)}
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
                       >
-                        Review Proposals →
+                        {isDebugging ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <BrainCircuit className="h-3.5 w-3.5" />
+                        )}
+                        AI Debug Failures
                       </button>
-                    )}
+                    </div>
                   </div>
-                </div>
+                </SectionCard>
               )}
 
-              {isDebugging && (
-                <div className="rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-[11.5px] text-[#A66B12]">
-                  Debugging failed tests in compact context batches with automatic Retry-After
-                  backoff under Groq 8,000 TPM limits. Previous results remain preserved.
-                </div>
-              )}
+              <ActionToolbar
+                searchValue={searchQuery}
+                onSearchChange={setSearchQuery}
+                searchPlaceholder="Search test cases or modules..."
+                searchAriaLabel="Search test results"
+                rightSlot={
+                  <div className="flex flex-wrap gap-1 text-[11px]">
+                    {(["all", "failed", "passed", "skipped", "error"] as const).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setStatusFilter(st)}
+                        className={`min-h-[32px] rounded-[5px] border px-2.5 py-1 capitalize font-medium ${
+                          statusFilter === st
+                            ? "border-[#B84A24] bg-[#B84A24] text-white"
+                            : "border-[#E6E2DC] bg-[#FAF9F7] text-[#5C5852] hover:text-[#181715]"
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                }
+              />
 
-              {/* Filter & Search */}
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div className="relative w-full sm:w-64">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#686868]" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Filter tests by name or file..."
-                    aria-label="Filter test results"
-                    className="w-full rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] py-2 pl-8 pr-7 text-xs text-[#242424] focus:border-[#A34E2C] focus:outline-none"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchQuery("")}
-                      aria-label="Clear test filter"
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#686868]"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-1 text-xs">
-                  {(["all", "passed", "failed", "skipped", "error"] as const).map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setStatusFilter(st)}
-                      className={`min-h-[34px] rounded-[6px] border px-2.5 py-1 text-[11px] font-semibold capitalize ${
-                        statusFilter === st
-                          ? "border-[#A34E2C] bg-[#A34E2C] text-white"
-                          : "border-[#E4DED7] bg-[#FFFFFF] text-[#686868] hover:bg-[#F4F1ED]"
-                      }`}
-                    >
-                      {st}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Test Case Results (Mobile Stacked Cards + Desktop Rows) */}
-              <div className="space-y-2 md:space-y-0 md:divide-y md:divide-[#E4DED7] md:rounded-[6px] md:border md:border-[#E4DED7] md:bg-[#FAF8F5]">
+              <SectionCard flush>
                 {filteredResults.length === 0 ? (
-                  <div className="p-4 text-center text-xs text-[#686868]">
-                    No test results match the current filter.
+                  <div className="p-8 text-center text-xs text-[#857F77]">
+                    No test results match your active search or status filter.
                   </div>
                 ) : (
-                  filteredResults.map((res) => {
-                    const hasTrace = Boolean(res.failure_message || res.traceback);
-                    const open = expandedTraceIds.has(res.id);
-                    const isAiGen = res.file_path.replace("\\", "/").startsWith("ai_tests/");
-                    const isFail = res.status === "failed" || res.status === "error";
-                    return (
-                      <div
-                        key={res.id}
-                        className="rounded-[8px] border border-[#E4DED7] bg-[#FAF8F5] p-3 text-xs md:rounded-none md:border-0 md:px-3.5 md:py-2.5"
-                      >
-                        <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                          <div className="flex min-w-0 items-start gap-2 md:items-center">
-                            {res.status === "passed" ? (
-                              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#237A45] md:mt-0" />
-                            ) : res.status === "skipped" ? (
-                              <SkipForward className="mt-0.5 h-4 w-4 shrink-0 text-[#A66B12] md:mt-0" />
-                            ) : (
-                              <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#B42318] md:mt-0" />
-                            )}
-                            <div className="min-w-0 flex-1">
-                              <div className="break-all font-mono font-semibold text-[#242424]">
-                                {res.test_name}
+                  <div className="divide-y divide-[#EFECE7]">
+                    {filteredResults.map((res) => {
+                      const isFailed = res.status === "failed" || res.status === "error";
+                      const expanded = expandedTraceIds.has(res.id);
+                      const isAiGen =
+                        res.file_path.includes("generated_tests/") ||
+                        res.file_path.includes("test_generated_");
+
+                      return (
+                        <div key={res.id} className="px-4 py-3 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                (res.failure_message || res.traceback) && toggleTrace(res.id)
+                              }
+                              className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                            >
+                              {res.status === "passed" ? (
+                                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#15803D]" />
+                              ) : isFailed ? (
+                                <XCircle className="h-4 w-4 shrink-0 text-[#B42318]" />
+                              ) : (
+                                <SkipForward className="h-4 w-4 shrink-0 text-[#857F77]" />
+                              )}
+                              <div className="min-w-0">
+                                <div className="truncate font-mono font-medium text-[#181715]">
+                                  {res.test_name}
+                                </div>
+                                <div className="truncate font-mono text-[11px] text-[#857F77]">
+                                  {res.file_path}
+                                </div>
                               </div>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#686868]">
-                                <span className="rounded border border-[#E4DED7] bg-[#FFFFFF] px-1.5 py-0.5 text-[10px] font-medium">
-                                  {isAiGen ? "AI-Generated" : "Developer Test"}
-                                </span>
-                                <span className="truncate font-mono">{res.file_path}</span>
-                              </div>
+                            </button>
+
+                            <div className="flex shrink-0 items-center gap-2">
+                              <span
+                                className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${
+                                  isAiGen
+                                    ? "border-[#F4D0C2] bg-[#FDF3EF] text-[#B84A24]"
+                                    : "border-[#E6E2DC] bg-[#FAF9F7] text-[#5C5852]"
+                                }`}
+                              >
+                                {isAiGen ? "AI Suite" : "Developer"}
+                              </span>
+                              <span className="font-mono text-[11px] text-[#857F77]">
+                                {res.duration_ms}ms
+                              </span>
+                              {(res.failure_message || res.traceback) && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleTrace(res.id)}
+                                  aria-label={expanded ? "Hide failure details" : "Show failure details"}
+                                  className="flex min-h-[28px] min-w-[28px] items-center justify-center rounded border border-[#E6E2DC] text-[#5C5852] hover:bg-[#FAF9F7]"
+                                >
+                                  {expanded ? (
+                                    <ChevronDown className="h-3.5 w-3.5" />
+                                  ) : (
+                                    <ChevronRight className="h-3.5 w-3.5" />
+                                  )}
+                                </button>
+                              )}
                             </div>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-[11px] text-[#686868]">
-                              {res.duration_ms} ms
-                            </span>
-                            <span
-                              className={`rounded border px-2 py-0.5 text-[10.5px] font-semibold uppercase ${
-                                res.status === "passed"
-                                  ? "border-[#C7DEC7] bg-[#F0F9F2] text-[#237A45]"
-                                  : res.status === "skipped"
-                                    ? "border-[#FDE68A] bg-[#FFFBEB] text-[#A66B12]"
-                                    : "border-[#FECACA] bg-[#FEF2F2] text-[#B42318]"
-                              }`}
-                            >
-                              {res.status}
-                            </span>
-                            {isFail && (
-                              <button
-                                type="button"
-                                disabled={!debugConsent || isDebugging}
-                                onClick={() => onDebugTestRun(activeTestRun.id, debugConsent, res.id)}
-                                title={
-                                  debugConsent
-                                    ? "Debug this specific failing test"
-                                    : "Check Groq consent above first"
-                                }
-                                className="rounded border border-[#E4DED7] bg-[#FFFFFF] px-2 py-1 text-[10.5px] font-medium text-[#242424] hover:bg-[#F4F1ED] disabled:opacity-40"
-                              >
-                                Debug Test
-                              </button>
-                            )}
-                            {hasTrace && (
-                              <button
-                                type="button"
-                                onClick={() => toggleTrace(res.id)}
-                                className="flex items-center gap-0.5 rounded px-2 py-1 text-[11px] font-medium text-[#A34E2C] hover:bg-[#F4F1ED]"
-                              >
-                                {open ? (
-                                  <ChevronDown className="h-3.5 w-3.5" />
-                                ) : (
-                                  <ChevronRight className="h-3.5 w-3.5" />
-                                )}
-                                Traceback
-                              </button>
-                            )}
-                          </div>
-                        </div>
+                          {res.failure_message && !expanded && (
+                            <div className="mt-1.5 truncate font-mono text-[11px] text-[#B42318] pl-6">
+                              {res.failure_message}
+                            </div>
+                          )}
 
-                        {open && hasTrace && (
-                          <div className="mt-2 space-y-1.5 rounded border border-[#FECACA] bg-[#FEF2F2] p-2.5 font-mono text-[11px] text-[#242424]">
-                            {res.failure_message && (
-                              <div className="break-words font-semibold text-[#B42318]">
-                                {res.failure_message}
-                              </div>
-                            )}
-                            {res.traceback && (
-                              <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words text-[10.5px]">
-                                {res.traceback}
-                              </pre>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })
+                          {expanded && (res.failure_message || res.traceback) && (
+                            <div className="mt-2.5 space-y-2 rounded-[6px] border border-[#FECDCA] bg-[#FEF3F2]/70 p-3">
+                              {res.failure_message && (
+                                <div className="font-mono text-[11px] font-medium text-[#B42318] break-words">
+                                  {res.failure_message}
+                                </div>
+                              )}
+                              {res.traceback && (
+                                <pre className="max-h-56 overflow-auto rounded border border-[#FECDCA] bg-[#FFFFFF] p-2.5 font-mono text-[11px] text-[#181715]">
+                                  {res.traceback}
+                                </pre>
+                              )}
+                              {isFailed && (
+                                <button
+                                  type="button"
+                                  disabled={!debugConsent || isDebugging}
+                                  onClick={() =>
+                                    onDebugTestRun(activeTestRun.id, debugConsent, res.id)
+                                  }
+                                  title={
+                                    debugConsent
+                                      ? "Debug this failing test with Groq"
+                                      : "Check consent above to debug with Groq"
+                                  }
+                                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-3 py-1 text-[11px] font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
+                                >
+                                  <BrainCircuit className="h-3.5 w-3.5" />
+                                  Debug This Failure
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
-              </div>
-
-              {/* Per-file Coverage: Stacked Cards on Mobile, Table on Desktop */}
-              {activeTestRun.coverage_report?.available && (
-                <div className="rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-3">
-                  <div className="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#242424]">
-                    <Activity className="h-4 w-4 text-[#A34E2C]" />
-                    Source Coverage ({activeTestRun.coverage_report.covered_statements}/
-                    {activeTestRun.coverage_report.total_statements} statements)
-                  </div>
-
-                  <div className="space-y-2 md:hidden">
-                    {activeTestRun.coverage_report.files.map((fc) => (
-                      <div
-                        key={fc.file_path}
-                        className="rounded border border-[#E4DED7] bg-[#FFFFFF] p-2.5 text-xs"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate font-mono font-semibold text-[#242424]">
-                            {fc.file_path}
-                          </span>
-                          <span className="font-mono font-bold text-[#A34E2C]">
-                            {fc.coverage_percentage !== null
-                              ? `${fc.coverage_percentage.toFixed(1)}%`
-                              : "N/A"}
-                          </span>
-                        </div>
-                        <div className="mt-1 text-[11px] text-[#686868]">
-                          Statements: {fc.covered_count}/{fc.num_statements}
-                        </div>
-                        <div className="mt-0.5 break-all font-mono text-[10.5px] text-[#B42318]">
-                          Missing:{" "}
-                          {fc.missing_lines.length > 0 ? fc.missing_lines.join(", ") : "None"}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="hidden overflow-x-auto md:block">
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-b border-[#E4DED7] text-[#686868]">
-                        <tr>
-                          <th className="py-1.5 pr-3">File</th>
-                          <th className="py-1.5 pr-3">Statements</th>
-                          <th className="py-1.5 pr-3">Coverage %</th>
-                          <th className="py-1.5">Missing Lines</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E4DED7]">
-                        {activeTestRun.coverage_report.files.map((fc) => (
-                          <tr key={fc.file_path}>
-                            <td className="py-1.5 pr-3 font-mono text-[#242424]">{fc.file_path}</td>
-                            <td className="py-1.5 pr-3 font-mono text-[#686868]">
-                              {fc.covered_count}/{fc.num_statements}
-                            </td>
-                            <td className="py-1.5 pr-3 font-mono font-semibold text-[#A34E2C]">
-                              {fc.coverage_percentage !== null
-                                ? `${fc.coverage_percentage.toFixed(1)}%`
-                                : "N/A"}
-                            </td>
-                            <td className="py-1.5 font-mono text-[11px] text-[#B42318]">
-                              {fc.missing_lines.length > 0 ? fc.missing_lines.join(", ") : "None"}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
+              </SectionCard>
             </>
           )}
-        </section>
-      </div>
-    </div>
+        </div>
+      )}
+
+      {/* TAB 2: COVERAGE */}
+      {activeTab === "coverage" &&
+        (!activeTestRun?.coverage_report || activeTestRun.coverage_report.files.length === 0 ? (
+          <EmptyState
+            icon={Activity}
+            title="Coverage report unavailable"
+            description="Run Pytest inside the Docker sandbox to collect real line-by-line Coverage.py measurements (excluding generated tests)."
+            action={{
+              label: "Run in Docker",
+              icon: Play,
+              disabled: !dockerReady || isRunningTests,
+              onClick: onOpenExecutionModal,
+            }}
+          />
+        ) : (
+          <SectionCard flush>
+            <div className="divide-y divide-[#EFECE7] md:hidden">
+              {activeTestRun.coverage_report.files.map((cf) => {
+                const pct = cf.coverage_percentage ?? 0;
+                return (
+                  <div key={cf.file_path} className="p-3.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-mono font-semibold text-[#181715]">
+                        {cf.file_path}
+                      </span>
+                      <span className="font-mono font-semibold text-[#B84A24]">
+                        {cf.coverage_percentage !== null
+                          ? `${cf.coverage_percentage.toFixed(1)}%`
+                          : "N/A"}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#EFECE7]">
+                      <div
+                        className="h-full bg-[#B84A24]"
+                        style={{ width: `${Math.min(100, pct)}%` }}
+                      />
+                    </div>
+                    <div className="mt-1.5 flex justify-between font-mono text-[11px] text-[#5C5852]">
+                      <span>
+                        {cf.covered_count}/{cf.num_statements} lines covered
+                      </span>
+                      <span>
+                        Missing: {cf.missing_lines.length > 0 ? cf.missing_lines.join(", ") : "None"}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[#E6E2DC] bg-[#FAF9F7] text-[11px] font-medium text-[#5C5852]">
+                  <tr>
+                    <th className="px-4 py-2.5">Source Module</th>
+                    <th className="px-4 py-2.5">Covered / Statements</th>
+                    <th className="px-4 py-2.5">Coverage</th>
+                    <th className="px-4 py-2.5">Missing Lines</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EFECE7]">
+                  {activeTestRun.coverage_report.files.map((cf) => {
+                    const pct = cf.coverage_percentage ?? 0;
+                    return (
+                      <tr key={cf.file_path} className="hover:bg-[#FAF9F7]">
+                        <td className="px-4 py-2.5 font-mono font-medium text-[#181715]">
+                          {cf.file_path}
+                        </td>
+                        <td className="px-4 py-2.5 font-mono text-[#5C5852]">
+                          {cf.covered_count} / {cf.num_statements}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <div className="flex items-center gap-2">
+                            <div className="h-1.5 w-24 overflow-hidden rounded-full bg-[#EFECE7]">
+                              <div
+                                className="h-full bg-[#B84A24]"
+                                style={{ width: `${Math.min(100, pct)}%` }}
+                              />
+                            </div>
+                            <span className="font-mono font-semibold text-[#181715]">
+                              {cf.coverage_percentage !== null
+                                ? `${cf.coverage_percentage.toFixed(1)}%`
+                                : "N/A"}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-2.5 font-mono text-[11px] text-[#857F77]">
+                          {cf.missing_lines.length > 0 ? cf.missing_lines.join(", ") : "—"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </SectionCard>
+        ))}
+
+      {/* TAB 3: GENERATED SUITES */}
+      {activeTab === "suites" &&
+        (generatedTests.length === 0 ? (
+          <EmptyState
+            icon={FlaskConical}
+            title="No AI-generated Pytest suites yet"
+            description="Generate behaviour-based unit tests covering normal flows, boundaries, and invalid input edge cases."
+            action={{
+              label: "Generate Pytest Suites",
+              icon: FlaskConical,
+              disabled: isGeneratingTests || isRunningTests,
+              onClick: () => onGenerateTests(null),
+            }}
+          />
+        ) : (
+          <SectionCard flush>
+            <div className="grid grid-cols-1 lg:grid-cols-12">
+              <div className="border-b border-[#EFECE7] divide-y divide-[#EFECE7] lg:col-span-4 lg:border-b-0 lg:border-r">
+                {generatedTests.map((gt) => {
+                  const active = activeSuite?.id === gt.id;
+                  return (
+                    <button
+                      key={gt.id}
+                      type="button"
+                      onClick={() => setSelectedSuiteId(gt.id)}
+                      className={`flex w-full items-start justify-between gap-2 px-4 py-3 text-left text-xs transition-colors ${
+                        active ? "bg-[#FDF3EF]" : "hover:bg-[#FAF9F7]"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-mono font-semibold text-[#181715]">
+                          {gt.test_file_name}
+                        </div>
+                        <div className="mt-0.5 truncate text-[11px] text-[#5C5852]">
+                          Target: {gt.target_file} · {gt.test_cases.length} cases
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium ${
+                          gt.syntax_valid
+                            ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                            : "border-[#FECDCA] bg-[#FEF3F2] text-[#B42318]"
+                        }`}
+                      >
+                        {gt.syntax_valid ? "Valid AST" : "Syntax Error"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {activeSuite && (
+                <div className="p-4 lg:col-span-8 space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="font-mono font-semibold text-[#181715]">
+                        {activeSuite.test_file_name}
+                      </div>
+                      <div className="text-[11px] text-[#857F77]">
+                        Target: {activeSuite.target_file} · Model: {activeSuite.model_used}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void copySuite(activeSuite.id, activeSuite.test_code)}
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-[5px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 py-1 text-[11px] font-medium text-[#181715] hover:bg-[#FAF9F7]"
+                    >
+                      {copiedId === activeSuite.id ? (
+                        <>
+                          <Check className="h-3 w-3 text-[#15803D]" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          Copy Pytest
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {activeSuite.test_cases.some((tc) => tc.needs_review) && (
+                    <div className="rounded-[6px] border border-[#FEDF89] bg-[#FFFAEB] px-3 py-2 text-[11px] text-[#B54708]">
+                      <strong>Review Assumptions:</strong> Some generated assertions check ambiguous contract behaviour — verify expected outputs before accepting.
+                    </div>
+                  )}
+
+                  <pre className="max-h-96 overflow-auto rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] p-3 font-mono text-[11.5px] leading-relaxed text-[#181715]">
+                    {activeSuite.test_code}
+                  </pre>
+                </div>
+              )}
+            </div>
+          </SectionCard>
+        ))}
+    </PageContainer>
   );
 }

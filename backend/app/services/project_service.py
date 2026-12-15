@@ -8,12 +8,21 @@ import uuid
 import zipfile
 from pathlib import Path
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models.entities import Project
-from app.schemas.schemas import FileTreeNode, ProjectFilesResponse, SourceFileResponse
+from app.models.entities import (
+    AIAnalysis,
+    AIFinding,
+    AnalysisRun,
+    DebugAnalysis,
+    Finding,
+    FixVerification,
+    Project,
+    TestRun,
+)
+from app.schemas.schemas import FileTreeNode, ProjectFilesResponse, ProjectResponse, SourceFileResponse
 from app.utils.path_safety import (
     SecurityValidationError,
     is_binary_file,
@@ -267,8 +276,8 @@ def import_github_project(db: Session, repo_url: str) -> Project:
         ) from exc
 
 
-def create_demo_project(db: Session) -> Project:
-    """Create an isolated workspace copy of the built-in Buggy Store demo project."""
+def create_demo_project(db: Session, reuse_existing: bool = False) -> Project:
+    """Create or reuse an isolated workspace copy of the built-in Buggy Store demo project."""
     demo_src = settings.demo_project_path
     if not demo_src.exists() or not demo_src.is_dir():
         raise HTTPException(
@@ -276,8 +285,21 @@ def create_demo_project(db: Session) -> Project:
             detail="Built-in demo project directory was not found on the server.",
         )
 
+    existing_demos = list(
+        db.scalars(
+            select(Project)
+            .where(Project.source_type == "demo")
+            .order_by(Project.created_at.desc())
+        ).all()
+    )
+    if reuse_existing:
+        for existing in existing_demos:
+            if Path(existing.workspace_path).exists():
+                return existing
+
     project_id = str(uuid.uuid4())
     workspace_dir = _create_workspace_dir(project_id)
+    demo_name = "Buggy Store (Demo)" if not existing_demos else f"Buggy Store (Demo #{len(existing_demos) + 1})"
 
     try:
         shutil.copytree(
@@ -289,7 +311,7 @@ def create_demo_project(db: Session) -> Project:
         )
         project = Project(
             id=project_id,
-            name="Buggy Store (Demo)",
+            name=demo_name,
             source_type="demo",
             source_url=None,
             workspace_path=str(workspace_dir.resolve()),
@@ -308,6 +330,117 @@ def list_projects(db: Session) -> list[Project]:
     """Return all persisted projects ordered newest first."""
     stmt = select(Project).order_by(Project.created_at.desc())
     return list(db.scalars(stmt).all())
+
+
+def build_project_response(db: Session, project: Project) -> ProjectResponse:
+    """Build an enriched ProjectResponse populated strictly from persisted SQLite records."""
+    latest_static = db.scalar(
+        select(AnalysisRun)
+        .where(AnalysisRun.project_id == project.id, AnalysisRun.status == "completed")
+        .order_by(AnalysisRun.started_at.desc())
+    )
+    static_count = 0
+    if latest_static:
+        static_count = int(
+            db.scalar(
+                select(func.count(Finding.id)).where(
+                    Finding.project_id == project.id,
+                    Finding.analysis_run_id == latest_static.id,
+                )
+            )
+            or 0
+        )
+
+    latest_ai = db.scalar(
+        select(AIAnalysis)
+        .where(AIAnalysis.project_id == project.id, AIAnalysis.status == "completed")
+        .order_by(AIAnalysis.created_at.desc())
+    )
+    ai_count = 0
+    if latest_ai:
+        ai_count = int(
+            db.scalar(
+                select(func.count(AIFinding.id)).where(
+                    AIFinding.project_id == project.id,
+                    AIFinding.ai_analysis_id == latest_ai.id,
+                )
+            )
+            or 0
+        )
+
+    latest_test = db.scalar(
+        select(TestRun)
+        .where(TestRun.project_id == project.id)
+        .order_by(TestRun.started_at.desc())
+    )
+    latest_fix = db.scalar(
+        select(FixVerification)
+        .where(FixVerification.project_id == project.id)
+        .order_by(FixVerification.created_at.desc())
+    )
+
+    last_analyzed_at = (
+        latest_static.completed_at or latest_static.started_at
+        if latest_static
+        else (latest_ai.completed_at or latest_ai.created_at if latest_ai else None)
+    )
+
+    return ProjectResponse(
+        id=project.id,
+        name=project.name,
+        source_type=project.source_type,
+        source_url=project.source_url,
+        status=project.status,
+        created_at=project.created_at,
+        static_findings_count=static_count,
+        ai_findings_count=ai_count,
+        latest_test_passed=latest_test.passed if latest_test else None,
+        latest_test_total=latest_test.total_tests if latest_test else None,
+        latest_coverage_percentage=latest_test.coverage_percentage if latest_test else None,
+        latest_verification_status=latest_fix.verification_status if latest_fix else None,
+        last_analyzed_at=last_analyzed_at,
+    )
+
+
+def list_projects_with_stats(db: Session) -> list[ProjectResponse]:
+    """Return all projects with real persisted SQLite stage metrics."""
+    return [build_project_response(db, p) for p in list_projects(db)]
+
+
+def rename_project(db: Session, project_id: str, new_name: str) -> Project:
+    """Safely rename an existing project workspace record."""
+    cleaned = " ".join(new_name.strip().split())
+    if not cleaned:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Project name cannot be blank.",
+        )
+    if len(cleaned) > 120:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Project name must be 120 characters or fewer.",
+        )
+
+    project = get_project_or_404(db, project_id)
+    project.name = cleaned
+    db.add(project)
+    db.commit()
+    db.refresh(project)
+    return project
+
+
+def delete_project(db: Session, project_id: str) -> None:
+    """Delete a project, its persisted SQLite analysis records, and its isolated workspace."""
+    project = get_project_or_404(db, project_id)
+    workspace_dir = Path(project.workspace_path).resolve()
+    workspaces_root = settings.workspaces_path.resolve()
+
+    db.execute(delete(DebugAnalysis).where(DebugAnalysis.project_id == project_id))
+    db.delete(project)
+    db.commit()
+
+    if workspace_dir != workspaces_root and workspace_dir.is_relative_to(workspaces_root):
+        _cleanup_workspace(workspace_dir)
 
 
 def get_project_or_404(db: Session, project_id: str) -> Project:

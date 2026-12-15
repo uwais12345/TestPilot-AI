@@ -50,10 +50,25 @@ export const api = {
 
   listProjects: () => requestJson<Project[]>("/api/projects"),
 
-  loadDemoProject: () =>
-    requestJson<Project>("/api/projects/demo", {
+  loadDemoProject: (reuseExisting = true) =>
+    requestJson<Project>(`/api/projects/demo?reuse_existing=${reuseExisting ? "true" : "false"}`, {
       method: "POST",
     }),
+
+  renameProject: (projectId: string, name: string) =>
+    requestJson<Project>(`/api/projects/${encodeURIComponent(projectId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    }),
+
+  deleteProject: (projectId: string) =>
+    requestJson<{ deleted: boolean; project_id: string }>(
+      `/api/projects/${encodeURIComponent(projectId)}`,
+      {
+        method: "DELETE",
+      }
+    ),
 
   importGitHubRepo: (repoUrl: string) =>
     requestJson<Project>("/api/projects/import", {
