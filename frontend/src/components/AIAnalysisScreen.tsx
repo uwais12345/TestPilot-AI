@@ -260,7 +260,54 @@ export function AIAnalysisScreen({
   }
 
   return (
-    <PageContainer header={header} notices={notices} fullHeight>
+    <PageContainer header={header} notices={!aiReady || isAiAnalyzing ? notices : undefined}>
+      {aiAnalysis.summary_text && (
+        <SectionCard flush>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs">
+            <p className="min-w-0 flex-1 leading-relaxed text-[#5C5852]">
+              <strong className="font-medium text-[#181715]">Summary:</strong>{" "}
+              {aiAnalysis.summary_text}
+            </p>
+            {retrievedPatterns.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowPatterns((v) => !v)}
+                className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-[5px] border border-[#E6E2DC] bg-[#FAF9F7] px-2.5 py-1 text-[11px] font-medium text-[#181715] hover:bg-[#F4F2EE]"
+              >
+                <Database className="h-3 w-3 text-[#B84A24]" />
+                {retrievedPatterns.length} memory hint{retrievedPatterns.length > 1 ? "s" : ""}
+                {showPatterns ? (
+                  <ChevronDown className="h-3 w-3" />
+                ) : (
+                  <ChevronRight className="h-3 w-3" />
+                )}
+              </button>
+            )}
+          </div>
+          {showPatterns && retrievedPatterns.length > 0 && (
+            <div className="border-t border-[#EFECE7] bg-[#FAF9F7] px-4 py-2.5 text-[11.5px]">
+              <div className="mb-1.5 font-medium text-[#181715]">
+                Advisory TF-IDF Memory Patterns Retrieved (non-authoritative)
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {retrievedPatterns.map((rp) => (
+                  <span
+                    key={rp.id}
+                    className="rounded border border-[#E6E2DC] bg-[#FFFFFF] px-2 py-1 text-[#5C5852]"
+                  >
+                    <strong className="text-[#181715]">{rp.category}</strong> ·{" "}
+                    <span className="font-mono text-[#B84A24]">
+                      {rp.similarity_score.toFixed(2)}
+                    </span>{" "}
+                    · {rp.pattern}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </SectionCard>
+      )}
+
       <ActionToolbar
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
@@ -272,7 +319,7 @@ export function AIAnalysisScreen({
               value={severityFilter}
               onChange={(e) => setSeverityFilter(e.target.value as "All" | SeverityLevel)}
               aria-label="Filter by severity"
-              className="min-h-[36px] rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 text-xs text-[#181715] focus:border-[#B84A24] focus:outline-none"
+              className="min-h-[38px] sm:min-h-[36px] rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 text-xs text-[#181715] focus:border-[#B84A24] focus:outline-none"
             >
               <option value="All">All severities ({findings.length})</option>
               {SEVERITY_ORDER.map((sev) => (
@@ -286,7 +333,7 @@ export function AIAnalysisScreen({
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value as "All" | AIFindingIssueType)}
               aria-label="Filter by issue type"
-              className="min-h-[36px] rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 text-xs text-[#181715] focus:border-[#B84A24] focus:outline-none"
+              className="min-h-[38px] sm:min-h-[36px] rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 text-xs text-[#181715] focus:border-[#B84A24] focus:outline-none"
             >
               {ISSUE_TYPES.map((t) => (
                 <option key={t} value={t}>
@@ -314,8 +361,8 @@ export function AIAnalysisScreen({
           }}
         />
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
-          <div className="min-h-0 overflow-y-auto rounded-[8px] border border-[#E6E2DC] bg-[#FFFFFF] divide-y divide-[#EFECE7] shadow-card lg:col-span-5">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+          <div className="overflow-hidden rounded-[8px] border border-[#E6E2DC] bg-[#FFFFFF] divide-y divide-[#EFECE7] shadow-card lg:col-span-5">
             {filteredFindings.map((f) => {
               const isSelected = activeFinding?.id === f.id;
               const mobileOpen = mobileExpandedIds.has(f.id);
@@ -393,7 +440,7 @@ export function AIAnalysisScreen({
           </div>
 
           {activeFinding && (
-            <div className="hidden lg:flex lg:col-span-7 min-h-0 flex-col overflow-y-auto rounded-[8px] border border-[#E6E2DC] bg-[#FFFFFF] shadow-card">
+            <div className="hidden lg:flex lg:col-span-7 lg:sticky lg:top-0 lg:max-h-[calc(100vh-195px)] flex-col overflow-y-auto rounded-[8px] border border-[#E6E2DC] bg-[#FFFFFF] shadow-card">
               <div className="flex items-start justify-between gap-3 border-b border-[#EFECE7] px-5 py-4">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">

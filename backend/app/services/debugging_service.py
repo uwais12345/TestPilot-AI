@@ -389,10 +389,62 @@ def run_runtime_debugging(
                     replacement_snippet=repl_snippet,
                 )
 
+            line_num: Optional[int] = None
+            if orig_snippet.strip():
+                idx_pos = actual_source.find(orig_snippet)
+                if idx_pos >= 0:
+                    line_num = actual_source[:idx_pos].count("\n") + 1
+
+            matching_ai = [
+                af
+                for af in ai_findings
+                if af.file_path == rel_target
+            ]
+            matching_static = [
+                sf
+                for sf in static_findings
+                if sf.file_path == rel_target
+            ]
+            best_ai = (
+                min(
+                    matching_ai,
+                    key=lambda af: abs(af.line_number - (line_num or af.line_number)),
+                )
+                if matching_ai
+                else None
+            )
+            best_static = (
+                min(
+                    matching_static,
+                    key=lambda sf: abs(sf.line_number - (line_num or sf.line_number)),
+                )
+                if matching_static
+                else None
+            )
+
+            resolved_title = (
+                (best_ai.title if best_ai else None)
+                or item.linked_finding_summary
+                or (best_static.title if best_static else None)
+                or item.test_name.replace("test_", "").replace("_", " ").strip().capitalize()
+            )
+            resolved_severity = (
+                (best_ai.severity if best_ai else None)
+                or (best_static.severity if best_static else None)
+                or "Medium"
+            )
+            if line_num is None:
+                line_num = (best_ai.line_number if best_ai else None) or (
+                    best_static.line_number if best_static else None
+                )
+
             proposals.append(
                 DebugProposalResponse(
                     test_name=item.test_name,
                     target_file=rel_target,
+                    defect_title=resolved_title,
+                    severity=resolved_severity,  # type: ignore[arg-type]
+                    line_number=line_num,
                     root_cause=item.root_cause,
                     linked_finding_summary=item.linked_finding_summary,
                     assumptions=item.assumptions,

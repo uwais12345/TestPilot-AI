@@ -9,6 +9,7 @@ import {
   Copy,
   FlaskConical,
   FolderOpen,
+  Info,
   Loader2,
   Play,
   SkipForward,
@@ -20,6 +21,7 @@ import type {
   GeneratedTest,
   Project,
   RunnerStatusResponse,
+  TestCaseResult,
   TestRunResponse,
 } from "../types/api";
 import {
@@ -82,6 +84,35 @@ export function TestRunnerScreen({
   const [statusFilter, setStatusFilter] = useState<
     "all" | "passed" | "failed" | "skipped" | "error"
   >("all");
+
+  const generatedFileNames = useMemo(
+    () =>
+      new Set(
+        generatedTests.map((t) => (t.test_file_name.split("/").pop() ?? "").toLowerCase())
+      ),
+    [generatedTests]
+  );
+
+  const generatedCaseNames = useMemo(
+    () => new Set(generatedTests.flatMap((t) => t.test_cases.map((c) => c.name))),
+    [generatedTests]
+  );
+
+  const isAiGeneratedResult = (res: TestCaseResult): boolean => {
+    if (res.test_origin === "ai_generated") return true;
+    const fp = res.file_path.replace(/\\/g, "/");
+    const base = (fp.split("/").pop() ?? "").toLowerCase();
+    return (
+      fp.startsWith("ai_tests/") ||
+      fp.includes("/ai_tests/") ||
+      /(?:^|\/)suite_\d+\//.test(fp) ||
+      base.endsWith("_ai.py") ||
+      fp.includes("generated_tests/") ||
+      fp.includes("test_generated_") ||
+      generatedFileNames.has(base) ||
+      generatedCaseNames.has(res.test_name)
+    );
+  };
 
   const filteredResults = useMemo(() => {
     const items = activeTestRun?.results ?? [];
@@ -154,6 +185,17 @@ export function TestRunnerScreen({
     }
   };
 
+  const totalDist = activeTestRun?.total_tests ?? 0;
+  const distWidths =
+    activeTestRun && totalDist > 0
+      ? {
+          passed: (activeTestRun.passed / totalDist) * 100,
+          failed: (activeTestRun.failed / totalDist) * 100,
+          errors: (activeTestRun.errors / totalDist) * 100,
+          skipped: (activeTestRun.skipped / totalDist) * 100,
+        }
+      : null;
+
   const notices = (
     <>
       {(isGeneratingTests || isRunningTests || isDebugging) && (
@@ -201,7 +243,7 @@ export function TestRunnerScreen({
                 type="button"
                 disabled={isGeneratingTests || isRunningTests}
                 onClick={() => onGenerateTests(null)}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE] disabled:opacity-50"
+                className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE] disabled:opacity-50"
               >
                 {isGeneratingTests ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -214,7 +256,7 @@ export function TestRunnerScreen({
                 type="button"
                 disabled={!dockerReady || isRunningTests}
                 onClick={onOpenExecutionModal}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-1.5 text-xs font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
+                className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-1.5 text-xs font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
               >
                 {isRunningTests ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -230,7 +272,17 @@ export function TestRunnerScreen({
       notices={notices}
     >
       {/* Pass Rate & Measured Coverage Strip */}
-      <SectionCard flush>
+      <SectionCard
+        flush
+        footer={
+          <div className="flex items-start gap-2 text-[11px] text-[#5C5852]">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B84A24]" />
+            <span>
+              <strong>Coverage vs. Correctness:</strong> Line coverage reports which source lines ran during testing; high coverage does not guarantee assertions verify intended behavior or cover edge-case bugs.
+            </span>
+          </div>
+        }
+      >
         <ResponsiveGrid cols={4} divided>
           <MetricCard
             label="Test Pass Rate"
@@ -275,6 +327,58 @@ export function TestRunnerScreen({
         </ResponsiveGrid>
       </SectionCard>
 
+      {/* Compact Pass/Fail Distribution Bar (only when real test results exist) */}
+      {activeTestRun && distWidths && (
+        <SectionCard>
+          <div className="space-y-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-[#181715]">
+                Execution Outcome Distribution ({activeTestRun.total_tests} tests)
+              </span>
+              <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
+                <span className="inline-flex items-center gap-1.5 text-[#15803D]">
+                  <span className="h-2 w-2 rounded-full bg-[#15803D]" />
+                  Passed: {activeTestRun.passed}
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-[#B42318]">
+                  <span className="h-2 w-2 rounded-full bg-[#B42318]" />
+                  Failed: {activeTestRun.failed}
+                </span>
+                {activeTestRun.errors > 0 && (
+                  <span className="inline-flex items-center gap-1.5 text-[#B54708]">
+                    <span className="h-2 w-2 rounded-full bg-[#B54708]" />
+                    Errors: {activeTestRun.errors}
+                  </span>
+                )}
+                {activeTestRun.skipped > 0 && (
+                  <span className="inline-flex items-center gap-1.5 text-[#857F77]">
+                    <span className="h-2 w-2 rounded-full bg-[#D6D1C9]" />
+                    Skipped: {activeTestRun.skipped}
+                  </span>
+                )}
+              </div>
+            </div>
+            <div
+              className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#EFECE7]"
+              aria-label="Test outcome distribution bar"
+            >
+              {distWidths.passed > 0 && (
+                <div className="h-full bg-[#15803D]" style={{ width: `${distWidths.passed}%` }} />
+              )}
+              {distWidths.failed > 0 && (
+                <div className="h-full bg-[#B42318]" style={{ width: `${distWidths.failed}%` }} />
+              )}
+              {distWidths.errors > 0 && (
+                <div className="h-full bg-[#B54708]" style={{ width: `${distWidths.errors}%` }} />
+              )}
+              {distWidths.skipped > 0 && (
+                <div className="h-full bg-[#C7C1B9]" style={{ width: `${distWidths.skipped}%` }} />
+              )}
+            </div>
+          </div>
+        </SectionCard>
+      )}
+
       {/* Sub-navigation Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E2DC]">
         <div className="flex items-center gap-1 overflow-x-auto">
@@ -292,7 +396,7 @@ export function TestRunnerScreen({
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`shrink-0 border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
+              className={`min-h-[40px] shrink-0 border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
                 activeTab === t.id
                   ? "border-[#B84A24] text-[#181715]"
                   : "border-transparent text-[#5C5852] hover:text-[#181715]"
@@ -311,7 +415,7 @@ export function TestRunnerScreen({
               if (found) onSelectTestRun(found);
             }}
             aria-label="Select historical test run"
-            className="mb-1.5 min-h-[32px] rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 font-mono text-[11px] text-[#181715]"
+            className="mb-1.5 min-h-[34px] rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 font-mono text-[11px] text-[#181715]"
           >
             {testRuns.map((run, idx) => (
               <option key={run.id} value={run.id}>
@@ -328,6 +432,7 @@ export function TestRunnerScreen({
         <div className="space-y-4">
           {!activeTestRun ? (
             <EmptyState
+              compact
               icon={Play}
               title="No sandbox test run recorded yet"
               description="Grant explicit Docker execution permission to run developer tests and AI-generated suites inside a network-disabled container."
@@ -347,20 +452,20 @@ export function TestRunnerScreen({
             <>
               {failedTests.length > 0 && (
                 <SectionCard>
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between text-xs">
-                    <div className="min-w-0 space-y-1.5">
+                  <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between text-xs">
+                    <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="font-semibold text-[#181715]">
                         {failedTests.length} failing test case{failedTests.length > 1 ? "s" : ""} ready for AI debugging
                       </div>
-                      <label className="flex cursor-pointer items-start gap-2 text-[11.5px] text-[#5C5852]">
+                      <label className="flex cursor-pointer items-start gap-2 text-[11.5px] leading-relaxed text-[#5C5852]">
                         <input
                           type="checkbox"
                           checked={debugConsent}
                           onChange={(e) => setDebugConsent(e.target.checked)}
-                          className="mt-0.5 accent-[#B84A24]"
+                          className="mt-0.5 h-4 w-4 shrink-0 accent-[#B84A24]"
                         />
                         <span>
-                          I consent to sending failing test names, tracebacks, and redacted source context to Groq AI for root-cause debugging.
+                          I consent to sending failing test names, tracebacks, and redacted source snippets to Groq AI for root-cause debugging.
                         </span>
                       </label>
                     </div>
@@ -370,7 +475,7 @@ export function TestRunnerScreen({
                         <button
                           type="button"
                           onClick={onNavigateFixVerification}
-                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-1.5 text-xs font-medium text-[#15803D]"
+                          className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-[6px] border border-[#BBF7D0] bg-[#F0FDF4] px-3.5 py-1.5 text-xs font-medium text-[#15803D] hover:bg-[#DCFCE7]"
                         >
                           Review {debugAnalysis.proposals.length} Proposal(s)
                         </button>
@@ -379,7 +484,7 @@ export function TestRunnerScreen({
                         type="button"
                         disabled={!debugConsent || isDebugging}
                         onClick={() => onDebugTestRun(activeTestRun.id, debugConsent, null)}
-                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
+                        className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-1.5 text-xs font-medium text-white hover:bg-[#9C3C1B] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {isDebugging ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -405,7 +510,7 @@ export function TestRunnerScreen({
                         key={st}
                         type="button"
                         onClick={() => setStatusFilter(st)}
-                        className={`min-h-[32px] rounded-[5px] border px-2.5 py-1 capitalize font-medium ${
+                        className={`min-h-[36px] sm:min-h-[32px] rounded-[5px] border px-2.5 py-1 capitalize font-medium ${
                           statusFilter === st
                             ? "border-[#B84A24] bg-[#B84A24] text-white"
                             : "border-[#E6E2DC] bg-[#FAF9F7] text-[#5C5852] hover:text-[#181715]"
@@ -428,9 +533,7 @@ export function TestRunnerScreen({
                     {filteredResults.map((res) => {
                       const isFailed = res.status === "failed" || res.status === "error";
                       const expanded = expandedTraceIds.has(res.id);
-                      const isAiGen =
-                        res.file_path.includes("generated_tests/") ||
-                        res.file_path.includes("test_generated_");
+                      const isAiGen = isAiGeneratedResult(res);
 
                       return (
                         <div key={res.id} className="px-4 py-3 text-xs">
@@ -467,7 +570,7 @@ export function TestRunnerScreen({
                                     : "border-[#E6E2DC] bg-[#FAF9F7] text-[#5C5852]"
                                 }`}
                               >
-                                {isAiGen ? "AI Suite" : "Developer"}
+                                {isAiGen ? "AI Generated" : "Developer"}
                               </span>
                               <span className="font-mono text-[11px] text-[#857F77]">
                                 {res.duration_ms}ms
@@ -477,7 +580,7 @@ export function TestRunnerScreen({
                                   type="button"
                                   onClick={() => toggleTrace(res.id)}
                                   aria-label={expanded ? "Hide failure details" : "Show failure details"}
-                                  className="flex min-h-[28px] min-w-[28px] items-center justify-center rounded border border-[#E6E2DC] text-[#5C5852] hover:bg-[#FAF9F7]"
+                                  className="flex min-h-[34px] min-w-[34px] sm:min-h-[28px] sm:min-w-[28px] items-center justify-center rounded border border-[#E6E2DC] text-[#5C5852] hover:bg-[#FAF9F7]"
                                 >
                                   {expanded ? (
                                     <ChevronDown className="h-3.5 w-3.5" />
@@ -519,7 +622,7 @@ export function TestRunnerScreen({
                                       ? "Debug this failing test with Groq"
                                       : "Check consent above to debug with Groq"
                                   }
-                                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-3 py-1 text-[11px] font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
+                                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-3 py-1 text-[11px] font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
                                 >
                                   <BrainCircuit className="h-3.5 w-3.5" />
                                   Debug This Failure
@@ -542,6 +645,7 @@ export function TestRunnerScreen({
       {activeTab === "coverage" &&
         (!activeTestRun?.coverage_report || activeTestRun.coverage_report.files.length === 0 ? (
           <EmptyState
+            compact
             icon={Activity}
             title="Coverage report unavailable"
             description="Run Pytest inside the Docker sandbox to collect real line-by-line Coverage.py measurements (excluding generated tests)."
@@ -640,6 +744,7 @@ export function TestRunnerScreen({
       {activeTab === "suites" &&
         (generatedTests.length === 0 ? (
           <EmptyState
+            compact
             icon={FlaskConical}
             title="No AI-generated Pytest suites yet"
             description="Generate behaviour-based unit tests covering normal flows, boundaries, and invalid input edge cases."
@@ -701,7 +806,7 @@ export function TestRunnerScreen({
                     <button
                       type="button"
                       onClick={() => void copySuite(activeSuite.id, activeSuite.test_code)}
-                      className="inline-flex min-h-[32px] items-center gap-1 rounded-[5px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 py-1 text-[11px] font-medium text-[#181715] hover:bg-[#FAF9F7]"
+                      className="inline-flex min-h-[34px] items-center gap-1 rounded-[5px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 py-1 text-[11px] font-medium text-[#181715] hover:bg-[#FAF9F7]"
                     >
                       {copiedId === activeSuite.id ? (
                         <>

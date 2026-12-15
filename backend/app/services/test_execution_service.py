@@ -28,7 +28,11 @@ from app.schemas.schemas import (
     TestCaseResultResponse,
     TestRunResponse,
 )
-from app.services.test_result_service import parse_coverage_json, parse_junit_xml
+from app.services.test_result_service import (
+    classify_test_origin,
+    parse_coverage_json,
+    parse_junit_xml,
+)
 from app.utils.path_safety import SecurityValidationError, is_ignored_dir, validate_relative_path
 
 _UNSUPPORTED_DEP_POLICY = (
@@ -243,7 +247,33 @@ def _remove_container_safely(container_name: str) -> None:
         pass
 
 
-def _run_to_schema(run: TestRun, results: list[TestResult]) -> TestRunResponse:
+def _generated_lookup_for_project(db: Optional[Session], project_id: str) -> tuple[set[str], set[str]]:
+    if db is None:
+        return set(), set()
+    rows = list(
+        db.scalars(select(GeneratedTest).where(GeneratedTest.project_id == project_id)).all()
+    )
+    file_names: set[str] = set()
+    case_names: set[str] = set()
+    for row in rows:
+        if row.test_file_name:
+            file_names.add(Path(row.test_file_name).name)
+        try:
+            cases = json.loads(row.test_cases_json or "[]")
+            if isinstance(cases, list):
+                for item in cases:
+                    if isinstance(item, dict) and item.get("name"):
+                        case_names.add(str(item["name"]))
+        except ValueError:
+            pass
+    return file_names, case_names
+
+
+def _run_to_schema(
+    run: TestRun,
+    results: list[TestResult],
+    db: Optional[Session] = None,
+) -> TestRunResponse:
     cov_report: Optional[CoverageReportResponse] = None
     if run.coverage_json:
         try:
@@ -258,6 +288,8 @@ def _run_to_schema(run: TestRun, results: list[TestResult]) -> TestRunResponse:
             selected_ids = [str(x) for x in parsed_ids]
     except ValueError:
         selected_ids = []
+
+    gen_files, gen_cases = _generated_lookup_for_project(db, run.project_id)
 
     return TestRunResponse(
         id=run.id,
@@ -284,6 +316,7 @@ def _run_to_schema(run: TestRun, results: list[TestResult]) -> TestRunResponse:
                 id=r.id,
                 test_name=r.test_name,
                 file_path=r.file_path,
+                test_origin=classify_test_origin(r.file_path, r.test_name, gen_files, gen_cases),
                 status=r.status,  # type: ignore[arg-type]
                 duration_ms=r.duration_ms,
                 failure_message=r.failure_message,
@@ -479,7 +512,7 @@ def execute_tests_in_sandbox(
             result_rows.append(r_row)
 
         db.commit()
-        return _run_to_schema(run_row, result_rows)
+        return _run_to_schema(run_row, result_rows, db=db)
     finally:
         _remove_container_safely(container_name)
         shutil.rmtree(staging_root, ignore_errors=True)
@@ -499,7 +532,7 @@ def list_project_test_runs(db: Session, project_id: str) -> list[TestRunResponse
         results = list(
             db.scalars(select(TestResult).where(TestResult.test_run_id == run.id)).all()
         )
-        out.append(_run_to_schema(run, results))
+        out.append(_run_to_schema(run, results, db=db))
     return out
 
 
@@ -511,4 +544,4 @@ def get_test_run_or_404(db: Session, test_run_id: str) -> TestRunResponse:
     results = list(
         db.scalars(select(TestResult).where(TestResult.test_run_id == run.id)).all()
     )
-    return _run_to_schema(run, results)
+    return _run_to_schema(run, results, db=db)

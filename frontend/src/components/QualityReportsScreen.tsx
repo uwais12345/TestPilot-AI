@@ -1,5 +1,5 @@
 import { Download, FileBarChart2, FolderOpen, Loader2, Printer, RefreshCw, ShieldCheck } from "lucide-react";
-import type { ConsolidatedQualityReport, Project } from "../types/api";
+import type { ConsolidatedQualityReport, Project, SeverityLevel } from "../types/api";
 import { SEVERITY_ORDER, SEVERITY_STYLES } from "../utils/severity";
 import {
   EmptyState,
@@ -18,6 +18,14 @@ interface QualityReportsScreenProps {
   onExportReport: (format: "markdown" | "json") => void;
   onNavigateOverview: () => void;
 }
+
+const SEVERITY_BAR_BG: Record<SeverityLevel, string> = {
+  Critical: "bg-[#B42318]",
+  High: "bg-[#B54708]",
+  Medium: "bg-[#D97706]",
+  Low: "bg-[#1D4ED8]",
+  Info: "bg-[#857F77]",
+};
 
 export function QualityReportsScreen({
   project,
@@ -51,6 +59,8 @@ export function QualityReportsScreen({
     );
   }
 
+  const staticTotal = qualityReport?.static_analysis.total_findings ?? 0;
+
   return (
     <PageContainer
       header={
@@ -68,7 +78,7 @@ export function QualityReportsScreen({
                 type="button"
                 disabled={isLoadingReport}
                 onClick={onRefreshReport}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE] disabled:opacity-50"
+                className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE] disabled:opacity-50"
               >
                 {isLoadingReport ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -81,7 +91,7 @@ export function QualityReportsScreen({
                 type="button"
                 disabled={!qualityReport}
                 onClick={() => onExportReport("markdown")}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE] disabled:opacity-50"
+                className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE] disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5 text-[#B84A24]" />
                 Markdown
@@ -90,7 +100,7 @@ export function QualityReportsScreen({
                 type="button"
                 disabled={!qualityReport}
                 onClick={() => onExportReport("json")}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE] disabled:opacity-50"
+                className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE] disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5 text-[#B84A24]" />
                 JSON
@@ -99,7 +109,7 @@ export function QualityReportsScreen({
                 type="button"
                 disabled={!qualityReport}
                 onClick={() => window.print()}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
+                className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
               >
                 <Printer className="h-3.5 w-3.5" />
                 Print / PDF
@@ -116,7 +126,7 @@ export function QualityReportsScreen({
           <EmptyState
             icon={FileBarChart2}
             title="Report not compiled yet"
-            description="Click Refresh to assemble the latest static, AI, Docker execution, coverage, and fix verification records from SQLite."
+            description="Click Compile Report to assemble the latest static, AI, Docker execution, coverage, and fix verification records from SQLite."
             action={{
               label: "Compile Report",
               icon: RefreshCw,
@@ -175,8 +185,9 @@ export function QualityReportsScreen({
                     Code Size
                   </span>
                   <div className="mt-0.5 font-mono font-semibold text-[#181715]">
-                    {qualityReport.project_overview.analyzed_files} py ·{" "}
-                    {qualityReport.project_overview.code_lines} LOC
+                    {qualityReport.project_overview.analyzed_files > 0
+                      ? `${qualityReport.project_overview.analyzed_files} py · ${qualityReport.project_overview.code_lines} LOC`
+                      : "Pending scan"}
                   </div>
                 </div>
                 <div>
@@ -192,12 +203,34 @@ export function QualityReportsScreen({
               <p className="text-[11px] text-[#857F77]">{qualityReport.finding_overlap_note}</p>
             </section>
 
+            {/* Static vs AI Findings with Compact Real Severity Bar */}
             <ResponsiveGrid cols={2} divided>
-              <div className="p-5 sm:p-6">
+              <div className="space-y-3 p-5 sm:p-6">
                 <h2 className="text-[14px] font-semibold text-[#181715]">
-                  Static &amp; Security Findings ({qualityReport.static_analysis.total_findings})
+                  Static &amp; Security Findings ({staticTotal})
                 </h2>
-                <div className="mt-3 flex flex-wrap gap-1.5">
+
+                {staticTotal > 0 && (
+                  <div
+                    className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#EFECE7]"
+                    aria-label="Static findings severity distribution"
+                  >
+                    {SEVERITY_ORDER.map((sev) => {
+                      const cnt = qualityReport.static_analysis.severity_distribution[sev] ?? 0;
+                      if (cnt <= 0) return null;
+                      return (
+                        <div
+                          key={sev}
+                          title={`${sev}: ${cnt}`}
+                          className={`h-full ${SEVERITY_BAR_BG[sev]}`}
+                          style={{ width: `${(cnt / staticTotal) * 100}%` }}
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-1.5">
                   {SEVERITY_ORDER.map((sev) => (
                     <span
                       key={sev}
@@ -207,7 +240,7 @@ export function QualityReportsScreen({
                     </span>
                   ))}
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
+                <div className="flex flex-wrap gap-2 text-[11px]">
                   {Object.entries(qualityReport.static_analysis.tool_counts).map(([tool, cnt]) => (
                     <span
                       key={tool}
@@ -255,8 +288,9 @@ export function QualityReportsScreen({
                     Executed Tests
                   </div>
                   <div className="mt-1 font-mono font-semibold text-[#181715]">
-                    {qualityReport.automated_testing.passed}/
-                    {qualityReport.automated_testing.executed_total} passed
+                    {qualityReport.automated_testing.executed_total > 0
+                      ? `${qualityReport.automated_testing.passed}/${qualityReport.automated_testing.executed_total} passed`
+                      : "Not executed"}
                   </div>
                   <div className="text-[10.5px] text-[#857F77]">
                     {qualityReport.automated_testing.ai_generated_suites_count} AI suites
@@ -299,6 +333,53 @@ export function QualityReportsScreen({
                   </div>
                 </div>
               </ResponsiveGrid>
+
+              {/* Baseline vs Corrected Test Comparison Visualization (Real Persisted Counts Only) */}
+              {qualityReport.fix_verification.available &&
+                qualityReport.fix_verification.baseline_passed !== null &&
+                qualityReport.fix_verification.baseline_failed !== null &&
+                qualityReport.fix_verification.corrected_passed !== null &&
+                qualityReport.fix_verification.corrected_failed !== null && (
+                  <div className="space-y-2.5 rounded-[6px] border border-[#EFECE7] bg-[#FAF9F7] p-3.5">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#857F77]">
+                      Before vs. After Sandbox Test Comparison
+                    </div>
+                    {[
+                      {
+                        label: "Baseline Run",
+                        passed: qualityReport.fix_verification.baseline_passed,
+                        failed: qualityReport.fix_verification.baseline_failed,
+                      },
+                      {
+                        label: "Corrected Sandbox",
+                        passed: qualityReport.fix_verification.corrected_passed,
+                        failed: qualityReport.fix_verification.corrected_failed,
+                      },
+                    ].map((row) => {
+                      const tot = Math.max(1, row.passed + row.failed);
+                      return (
+                        <div key={row.label} className="space-y-1">
+                          <div className="flex justify-between font-mono text-[11px]">
+                            <span className="font-medium text-[#181715]">{row.label}</span>
+                            <span className="text-[#5C5852]">
+                              {row.passed} passed · {row.failed} failed
+                            </span>
+                          </div>
+                          <div className="flex h-2 w-full overflow-hidden rounded-full bg-[#EFECE7]">
+                            <div
+                              className="h-full bg-[#15803D]"
+                              style={{ width: `${(row.passed / tot) * 100}%` }}
+                            />
+                            <div
+                              className="h-full bg-[#B42318]"
+                              style={{ width: `${(row.failed / tot) * 100}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
               {qualityReport.fix_verification.available &&
                 qualityReport.fix_verification.unified_diff && (

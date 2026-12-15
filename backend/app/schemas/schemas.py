@@ -384,6 +384,7 @@ class TestCaseResultResponse(BaseModel):
     id: str
     test_name: str
     file_path: str
+    test_origin: Literal["developer", "ai_generated"] = "developer"
     status: Literal["passed", "failed", "skipped", "error"]
     duration_ms: int
     failure_message: Optional[str] = None
@@ -469,6 +470,9 @@ class DebugProposalResponse(BaseModel):
 
     test_name: str
     target_file: str
+    defect_title: Optional[str] = None
+    severity: Optional[SeverityLevel] = None
+    line_number: Optional[int] = None
     root_cause: str
     linked_finding_summary: Optional[str] = None
     assumptions: list[str] = Field(default_factory=list)

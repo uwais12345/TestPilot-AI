@@ -166,3 +166,99 @@ def test_markdown_report_contains_all_17_sections(test_client):
         "## 17. Recommended Next Actions",
     ):
         assert heading in md
+
+
+def test_ai_sanitization_removes_raw_reasoning_and_contradictions(test_client, monkeypatch):
+    from app.schemas.schemas import GroqAIFindingItem, GroqAIAnalysisPayload
+    from app.services.ai_analysis_service import is_contradictory_ai_finding, sanitize_ai_text
+
+    assert (
+        sanitize_ai_text("<think>internal trace</think>Discount formula subtracts instead of multiplying. Wait, actually let me double check.")
+        == "Discount formula subtracts instead of multiplying."
+    )
+    assert is_contradictory_ai_finding(
+        "Potential issue", "Wait, this is not actually a bug in discount logic.", "Keep existing code."
+    )
+
+    client, _, _ = test_client
+    demo = client.post("/api/projects/demo").json()
+    project_id = demo["id"]
+
+    payload = GroqAIAnalysisPayload(
+        summary="<think>considering files</think>Detected arithmetic defect. Looking closer, I see two files.",
+        findings=[
+            GroqAIFindingItem(
+                file_path="calculator.py",
+                line_number=5,
+                issue_type="Logic Bug",
+                severity="High",
+                title="Incorrect percentage discount formula",
+                root_cause="<think>hmm</think>Subtracts raw percentage from price instead of scaling by price / 100.",
+                impact="Incorrect order totals.",
+                fix_suggestion="Return round(price * (1 - discount_percent / 100.0), 2).",
+                confidence="High",
+            ),
+            GroqAIFindingItem(
+                file_path="orders.py",
+                line_number=10,
+                issue_type="Security Risk",
+                severity="Low",
+                title="False positive check",
+                root_cause="This is not actually a bug and works as intended already.",
+                impact="None.",
+                fix_suggestion="Nothing to fix here.",
+                confidence="Low",
+            ),
+        ],
+    )
+    monkeypatch.setattr(
+        "app.services.ai_analysis_service.call_groq_structured",
+        lambda **_kwargs: GroqCallResult(
+            data=payload,
+            model_used="openai/gpt-oss-120b",
+            fallback_used=False,
+            prompt_tokens=150,
+            completion_tokens=45,
+            latency_ms=80,
+        ),
+    )
+
+    res = client.post(f"/api/projects/{project_id}/ai-analyze")
+    assert res.status_code == 200
+    body = res.json()
+    assert "<think>" not in body["summary_text"]
+    assert "Looking closer" not in body["summary_text"]
+    assert len(body["findings"]) == 1
+    assert body["findings"][0]["title"] == "Incorrect percentage discount formula"
+    assert "<think>" not in body["findings"][0]["root_cause"]
+
+
+def test_junit_origin_classification_distinguishes_ai_and_developer_tests(tmp_path):
+    from app.services.test_result_service import classify_test_origin, parse_junit_xml
+
+    junit = tmp_path / "junit.xml"
+    junit.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<testsuites><testsuite name="pytest" tests="2">'
+        '<testcase classname="tests.test_calculator" file="src/tests/test_calculator.py" name="test_dev_case" time="0.01"/>'
+        '<testcase classname="suite_00.test_calculator_ai" file="/workspace/ai_tests/suite_00/test_calculator_ai.py" name="test_ai_case" time="0.01"/>'
+        "</testsuite></testsuites>",
+        encoding="utf-8",
+    )
+    _, results, err = parse_junit_xml(junit)
+    assert err is None
+    by_name = {r.test_name: r for r in results}
+    assert by_name["test_dev_case"].test_origin == "developer"
+    assert by_name["test_ai_case"].test_origin == "ai_generated"
+    assert by_name["test_ai_case"].file_path.startswith("ai_tests/")
+
+    assert (
+        classify_test_origin(
+            "test_orders_custom.py",
+            "test_custom_flow",
+            generated_file_names={"test_orders_custom.py"},
+            generated_case_names=set(),
+        )
+        == "ai_generated"
+    )
+    assert classify_test_origin("tests/test_orders.py", "test_order_total", set(), set()) == "developer"

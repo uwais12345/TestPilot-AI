@@ -315,7 +315,7 @@ export function App() {
           />
         }
         metricStrip={
-          activeProject && activeSection !== "overview" ? (
+          activeProject ? (
             <MetricStrip
               summary={summary}
               findings={findings}
@@ -339,7 +339,6 @@ export function App() {
               generatedTests={generatedTests}
               activeTestRun={activeTestRun}
               fixVerification={fixVerification}
-              learningStats={learningStats}
               isLoadingWorkspace={isLoadingWorkspace}
               isImporting={isImporting}
               backendUnavailable={backendStatus === "unavailable"}
@@ -354,11 +353,9 @@ export function App() {
                 setActiveSection("workspace");
                 setWorkspaceTab("workspace");
               }}
-              onRunCompleteAnalysis={() => setPipelineModalOpen(true)}
               onNavigateWorkspace={() => setActiveSection("workspace")}
               onNavigateTestRunner={() => setActiveSection("test_runner")}
               onNavigateFixVerification={() => setActiveSection("fix_verification")}
-              onNavigateLearning={() => setActiveSection("learning_memory")}
               onNavigateReports={() => setActiveSection("quality_reports")}
             />
           )}
@@ -449,16 +446,18 @@ export function App() {
                 )}
 
                 {isDesktop && (
-                  <span className="text-[11px] text-[#686868]">
+                  <span className="text-[11px] text-[#5C5852]">
                     {filesData?.python_files ?? 0} Python files ·{" "}
-                    {summary?.measured_metrics.code_lines ?? 0} code lines
+                    {summary?.status === "completed"
+                      ? `${summary.measured_metrics.code_lines} code lines`
+                      : "LOC unavailable"}
                   </span>
                 )}
               </div>
 
               {/* Mobile Single-Column Sub-Pane Switcher */}
               {workspaceTab === "workspace" && isMobile && (
-                <div className="no-print grid shrink-0 grid-cols-4 border-b border-[#E4DED7] bg-[#FAF8F5] p-1 gap-1 text-[11px] font-medium">
+                <div className="no-print grid shrink-0 grid-cols-4 border-b border-[#E6E2DC] bg-[#FAF9F7] p-1 gap-1 text-[11px] font-medium">
                   {(
                     [
                       { id: "code", label: "Code" },
@@ -471,10 +470,10 @@ export function App() {
                       key={pane.id}
                       type="button"
                       onClick={() => setMobileWorkspacePane(pane.id)}
-                      className={`min-h-[38px] rounded-[6px] px-1.5 py-1 truncate transition-colors ${
+                      className={`min-h-[44px] rounded-[6px] px-1.5 py-1 truncate transition-colors ${
                         mobileWorkspacePane === pane.id
-                          ? "bg-[#A34E2C] text-white font-semibold"
-                          : "bg-[#FFFFFF] text-[#686868] border border-[#E4DED7]"
+                          ? "bg-[#B84A24] text-white font-semibold"
+                          : "bg-[#FFFFFF] text-[#5C5852] border border-[#E6E2DC]"
                       }`}
                     >
                       {pane.label}

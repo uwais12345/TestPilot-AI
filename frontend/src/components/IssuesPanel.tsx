@@ -211,14 +211,14 @@ export function IssuesPanel({
           </button>
         </div>
 
-        <div className="mt-2 flex flex-wrap gap-1">
+        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1">
           <button
             type="button"
             onClick={() => setSeverityFilter("All")}
-            className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${
+            className={`shrink-0 rounded border px-2 py-0.5 text-[10px] font-medium ${
               severityFilter === "All"
-                ? "border-[#A34E2C] bg-[#A34E2C] text-white"
-                : "border-[#E4DED7] bg-[#FFFFFF] text-[#686868] hover:bg-[#F4F1ED]"
+                ? "border-[#B84A24] bg-[#B84A24] text-white"
+                : "border-[#E6E2DC] bg-[#FFFFFF] text-[#5C5852] hover:bg-[#F4F2EE]"
             }`}
           >
             All ({totalInMode})
@@ -231,12 +231,12 @@ export function IssuesPanel({
                 key={sev}
                 type="button"
                 onClick={() => setSeverityFilter(sev)}
-                className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
                   severityFilter === sev
-                    ? `${style.badge} ring-1 ring-[#A34E2C]`
+                    ? `${style.badge} ring-1 ring-[#B84A24]`
                     : count > 0
                       ? style.badge
-                      : "border-[#E4DED7] bg-[#FFFFFF] text-[#686868]"
+                      : "border-[#E6E2DC] bg-[#FFFFFF] text-[#5C5852]"
                 }`}
               >
                 {sev} ({count})

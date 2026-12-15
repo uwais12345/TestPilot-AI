@@ -1,10 +1,11 @@
 """Safe parsing of untrusted sandbox JUnit XML and coverage JSON artifacts."""
 
 import json
+import re
 import uuid
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 from app.config import settings
 from app.schemas.schemas import (
@@ -16,10 +17,37 @@ from app.schemas.schemas import (
 
 def _normalize_container_path(raw_path: str) -> str:
     cleaned = (raw_path or "").replace("\\", "/")
-    for prefix in ("/workspace/src/", "/workspace/ai_tests/", "/workspace/"):
+    if cleaned.startswith("/workspace/ai_tests/"):
+        return "ai_tests/" + cleaned[len("/workspace/ai_tests/") :].lstrip("./")
+    for prefix in ("/workspace/src/", "/workspace/"):
         if cleaned.startswith(prefix):
             cleaned = cleaned[len(prefix) :]
     return cleaned.lstrip("./")
+
+
+def classify_test_origin(
+    file_path: str,
+    test_name: str = "",
+    generated_file_names: Optional[set[str]] = None,
+    generated_case_names: Optional[set[str]] = None,
+) -> Literal["developer", "ai_generated"]:
+    """Classify a JUnit test case accurately as AI-generated or developer-written."""
+    norm = (file_path or "").replace("\\", "/").lstrip("./")
+    base = Path(norm).name
+    if (
+        norm.startswith("ai_tests/")
+        or "/ai_tests/" in f"/{norm}"
+        or "generated_tests/" in norm
+        or bool(re.search(r"(?:^|/)suite_\d+/", norm))
+        or base.endswith("_ai.py")
+        or base.startswith("test_generated_")
+    ):
+        return "ai_generated"
+    if generated_file_names and base in generated_file_names:
+        return "ai_generated"
+    if generated_case_names and test_name in generated_case_names:
+        return "ai_generated"
+    return "developer"
 
 
 def _is_test_file_path(rel_path: str) -> bool:
@@ -27,6 +55,7 @@ def _is_test_file_path(rel_path: str) -> bool:
     name = Path(norm).name
     return (
         norm.startswith("tests/")
+        or norm.startswith("ai_tests/")
         or "/tests/" in f"/{norm}"
         or name.startswith("test_")
         or name.endswith("_test.py")
@@ -103,11 +132,13 @@ def parse_junit_xml(junit_path: Path) -> tuple[dict[str, int], list[TestCaseResu
             counts["passed"] += 1
 
         counts["total"] += 1
+        origin = classify_test_origin(file_path, name)
         results.append(
             TestCaseResultResponse(
                 id=str(uuid.uuid4()),
                 test_name=name,
                 file_path=file_path,
+                test_origin=origin,
                 status=status,  # type: ignore[arg-type]
                 duration_ms=duration_ms,
                 failure_message=failure_msg,

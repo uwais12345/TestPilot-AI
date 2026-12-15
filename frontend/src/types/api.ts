@@ -256,6 +256,7 @@ export interface TestCaseResult {
   id: string;
   test_name: string;
   file_path: string;
+  test_origin?: "developer" | "ai_generated";
   status: "passed" | "failed" | "skipped" | "error";
   duration_ms: number;
   failure_message: string | null;
@@ -306,6 +307,9 @@ export interface TestRunResponse {
 export interface DebugProposal {
   test_name: string;
   target_file: string;
+  defect_title?: string | null;
+  severity?: SeverityLevel | null;
+  line_number?: number | null;
   root_cause: string;
   linked_finding_summary: string | null;
   assumptions: string[];

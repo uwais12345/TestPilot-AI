@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Activity,
   BarChart3,
@@ -83,12 +83,23 @@ export function BottomPanel({
   height = 240,
   fullHeight = false,
 }: BottomPanelProps) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(
+    () => !activeTestRun && testRuns.length === 0
+  );
   const [activeTab, setActiveTab] = useState<BottomTabKey>("execution");
   const [selectedTestId, setSelectedTestId] = useState<string | null>(null);
   const [selectedFailedTest, setSelectedFailedTest] = useState<TestCaseResult | null>(null);
   const [copiedTestId, setCopiedTestId] = useState<string | null>(null);
   const [debugConsent, setDebugConsent] = useState(false);
+
+  // Collapse bottom console by default when no tests have executed for the active project
+  useEffect(() => {
+    if (!activeTestRun && testRuns.length === 0) {
+      setCollapsed(true);
+    } else if (activeTestRun) {
+      setCollapsed(false);
+    }
+  }, [activeTestRun, testRuns.length]);
 
   const dockerReady = Boolean(runnerStatus?.docker_available && runnerStatus?.image_ready);
   const activeTest = generatedTests.find((t) => t.id === selectedTestId) ?? generatedTests[0] ?? null;
@@ -193,106 +204,125 @@ export function BottomPanel({
 
       {(!collapsed || fullHeight) && (
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2.5 text-xs">
-          {activeTab === "execution" && (
-            <div className="grid h-full grid-cols-1 gap-3 lg:grid-cols-12">
-              <div className="flex flex-col justify-between rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-2.5 lg:col-span-3">
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#686868]">
-                      Execution Summary
-                    </span>
-                    {testRuns.length > 0 && (
-                      <select
-                        value={activeTestRun?.id ?? ""}
-                        onChange={(e) => {
-                          const found = testRuns.find((r) => r.id === e.target.value);
-                          if (found) onSelectTestRun(found);
-                        }}
-                        aria-label="Select test execution run"
-                        className="rounded border border-[#E4DED7] bg-[#FFFFFF] px-1.5 py-0.5 text-[10.5px] text-[#242424]"
-                      >
-                        {testRuns.map((run) => (
-                          <option key={run.id} value={run.id}>
-                            {new Date(run.started_at).toLocaleTimeString()} ({run.passed}/
-                            {run.total_tests})
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
+          {activeTab === "execution" &&
+            (!activeTestRun ? (
+              <div className="flex h-full flex-col items-center justify-center rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] px-4 py-5 text-center">
+                <p className="text-xs font-medium text-[#181715]">No tests executed in Docker yet</p>
+                <p className="mt-1 max-w-md text-[11px] text-[#5C5852]">
+                  Generate Pytest suites for this file or grant permission to execute tests inside an isolated container.
+                </p>
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    disabled={!hasActiveProject || isGeneratingTests}
+                    onClick={() => onGenerateTests(selectedFilePath)}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1 text-[11px] font-medium text-[#181715] hover:bg-[#F4F2EE] disabled:opacity-50"
+                  >
+                    <FlaskConical className="h-3.5 w-3.5 text-[#B84A24]" />
+                    Generate Pytest
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!hasActiveProject || !dockerReady}
+                    onClick={onOpenRunTestsModal}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-3 py-1 text-[11px] font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    Run in Docker
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="grid h-full grid-cols-1 gap-3 lg:grid-cols-12">
+                <div className="flex flex-col justify-between rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] p-2.5 lg:col-span-3">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+                        Execution Summary
+                      </span>
+                      {testRuns.length > 0 && (
+                        <select
+                          value={activeTestRun.id}
+                          onChange={(e) => {
+                            const found = testRuns.find((r) => r.id === e.target.value);
+                            if (found) onSelectTestRun(found);
+                          }}
+                          aria-label="Select test execution run"
+                          className="rounded border border-[#E6E2DC] bg-[#FFFFFF] px-1.5 py-0.5 text-[10.5px] text-[#181715]"
+                        >
+                          {testRuns.map((run) => (
+                            <option key={run.id} value={run.id}>
+                              {new Date(run.started_at).toLocaleTimeString()} ({run.passed}/
+                              {run.total_tests})
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
 
-                  {activeTestRun ? (
                     <div className="mt-2 grid grid-cols-2 gap-1.5">
-                      <div className="rounded border border-[#C7DEC7] bg-[#F0F9F2] px-2 py-1">
-                        <div className="text-[10px] text-[#237A45]">Passed</div>
-                        <div className="font-mono text-sm font-bold text-[#237A45]">
+                      <div className="rounded border border-[#BBF7D0] bg-[#F0FDF4] px-2 py-1">
+                        <div className="text-[10px] text-[#15803D]">Passed</div>
+                        <div className="font-mono text-sm font-bold text-[#15803D]">
                           {activeTestRun.passed}
                         </div>
                       </div>
-                      <div className="rounded border border-[#FECACA] bg-[#FEF2F2] px-2 py-1">
+                      <div className="rounded border border-[#FECDCA] bg-[#FEF3F2] px-2 py-1">
                         <div className="text-[10px] text-[#B42318]">Failed</div>
                         <div className="font-mono text-sm font-bold text-[#B42318]">
                           {activeTestRun.failed}
                         </div>
                       </div>
-                      <div className="rounded border border-[#E4DED7] bg-[#FFFFFF] px-2 py-1">
-                        <div className="text-[10px] text-[#686868]">Errors</div>
-                        <div className="font-mono text-sm font-bold text-[#242424]">
+                      <div className="rounded border border-[#E6E2DC] bg-[#FFFFFF] px-2 py-1">
+                        <div className="text-[10px] text-[#5C5852]">Errors</div>
+                        <div className="font-mono text-sm font-bold text-[#181715]">
                           {activeTestRun.errors}
                         </div>
                       </div>
-                      <div className="rounded border border-[#E4DED7] bg-[#FFFFFF] px-2 py-1">
-                        <div className="text-[10px] text-[#686868]">Coverage</div>
-                        <div className="font-mono text-sm font-bold text-[#A34E2C]">
+                      <div className="rounded border border-[#E6E2DC] bg-[#FFFFFF] px-2 py-1">
+                        <div className="text-[10px] text-[#5C5852]">Coverage</div>
+                        <div className="font-mono text-sm font-bold text-[#B84A24]">
                           {activeTestRun.coverage_percentage !== null
                             ? `${activeTestRun.coverage_percentage.toFixed(1)}%`
                             : "N/A"}
                         </div>
                       </div>
                     </div>
-                  ) : (
-                    <p className="mt-3 text-[11px] text-[#686868]">
-                      No tests executed in Docker yet.
-                    </p>
-                  )}
-                </div>
+                  </div>
 
-                {activeTestRun && (
-                  <div className="mt-2 flex items-center justify-between border-t border-[#E4DED7] pt-1.5 text-[10.5px] text-[#686868]">
+                  <div className="mt-2 flex items-center justify-between border-t border-[#EFECE7] pt-1.5 text-[10.5px] text-[#5C5852]">
                     <span>Status: {activeTestRun.status}</span>
                     <span>{activeTestRun.duration_ms} ms</span>
                   </div>
-                )}
-              </div>
-
-              <div className="flex flex-col justify-between rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-2.5 lg:col-span-5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#686868]">
-                    Pass Rate &amp; Fix Comparison
-                  </span>
-                  {fixVerification && (
-                    <button
-                      type="button"
-                      onClick={onOpenFixVerification}
-                      className="text-[10.5px] font-semibold text-[#A34E2C] hover:underline"
-                    >
-                      Open Verifier →
-                    </button>
-                  )}
                 </div>
 
-                {activeTestRun ? (
+                <div className="flex flex-col justify-between rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] p-2.5 lg:col-span-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+                      Pass Rate &amp; Fix Comparison
+                    </span>
+                    {fixVerification && (
+                      <button
+                        type="button"
+                        onClick={onOpenFixVerification}
+                        className="text-[10.5px] font-semibold text-[#B84A24] hover:underline"
+                      >
+                        Open Verifier →
+                      </button>
+                    )}
+                  </div>
+
                   <div className="my-1.5 space-y-2">
                     <div>
                       <div className="mb-1 flex justify-between text-[11px]">
-                        <span className="text-[#686868]">Active Run Pass Rate</span>
-                        <span className="font-mono font-semibold text-[#242424]">
+                        <span className="text-[#5C5852]">Active Run Pass Rate</span>
+                        <span className="font-mono font-semibold text-[#181715]">
                           {activeTestRun.passed}/{activeTestRun.total_tests} ({passPct}%)
                         </span>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#E4DED7]">
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#EFECE7]">
                         <div
-                          className="h-full bg-[#237A45] transition-all"
+                          className="h-full bg-[#15803D] transition-all"
                           style={{ width: `${passPct}%` }}
                         />
                       </div>
@@ -300,15 +330,15 @@ export function BottomPanel({
 
                     {fixVerification ? (
                       <div className="grid grid-cols-2 gap-2 text-[11px]">
-                        <div className="rounded border border-[#E4DED7] bg-[#FFFFFF] p-2">
-                          <div className="text-[10px] font-semibold uppercase text-[#686868]">
+                        <div className="rounded border border-[#E6E2DC] bg-[#FFFFFF] p-2">
+                          <div className="text-[10px] font-semibold uppercase text-[#5C5852]">
                             Before Correction
                           </div>
-                          <div className="mt-0.5 font-mono font-semibold text-[#242424]">
+                          <div className="mt-0.5 font-mono font-semibold text-[#181715]">
                             {fixVerification.baseline_passed} passed · {fixVerification.baseline_failed} failed
                           </div>
                         </div>
-                        <div className="rounded border border-[#C7DEC7] bg-[#F0F9F2] p-2 text-[#237A45]">
+                        <div className="rounded border border-[#BBF7D0] bg-[#F0FDF4] p-2 text-[#15803D]">
                           <div className="text-[10px] font-semibold uppercase">
                             After ({fixVerification.verification_status})
                           </div>
@@ -322,107 +352,98 @@ export function BottomPanel({
                         </div>
                       </div>
                     ) : (
-                      <div className="rounded border border-[#E4DED7] bg-[#FFFFFF] p-2 text-[11px] text-[#686868]">
+                      <div className="rounded border border-[#E6E2DC] bg-[#FFFFFF] p-2 text-[11px] text-[#5C5852]">
                         Run <strong>AI Debug Failure</strong> and test proposed patches in sandbox
                         to view before/after comparisons.
                       </div>
                     )}
                   </div>
-                ) : (
-                  <p className="text-[11px] text-[#686868]">
-                    Pass rates and patch comparisons appear after Docker test execution.
-                  </p>
-                )}
 
-                <div className="text-[10px] text-[#686868]">
-                  Coverage and pass rate are measured independently.
+                  <div className="text-[10px] text-[#857F77]">
+                    Coverage measures executed lines; pass rate measures assertions.
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex flex-col rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-2.5 lg:col-span-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#686868]">
-                    Failed Tests ({failedResults.length})
-                  </span>
-                  {activeTestRun && failedResults.length > 0 && (
-                    <div className="flex items-center gap-2">
-                      <label className="flex cursor-pointer items-center gap-1 text-[10px] text-[#686868]">
-                        <input
-                          type="checkbox"
-                          checked={debugConsent}
-                          onChange={(e) => setDebugConsent(e.target.checked)}
-                          className="accent-[#A34E2C]"
-                        />
-                        Share consent
-                      </label>
-                      <button
-                        type="button"
-                        disabled={!debugConsent || isDebugging}
-                        onClick={() => onDebugTestRun(activeTestRun.id, debugConsent)}
-                        className="flex items-center gap-1 rounded bg-[#A34E2C] px-2 py-0.5 text-[10.5px] font-semibold text-white hover:bg-[#8D4023] disabled:opacity-50"
-                      >
-                        {isDebugging ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <BrainCircuit className="h-3 w-3" />
+                <div className="flex flex-col rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] p-2.5 lg:col-span-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+                      Failed Tests ({failedResults.length})
+                    </span>
+                    {failedResults.length > 0 && (
+                      <div className="flex items-center gap-2">
+                        <label className="flex cursor-pointer items-center gap-1 text-[10px] text-[#5C5852]">
+                          <input
+                            type="checkbox"
+                            checked={debugConsent}
+                            onChange={(e) => setDebugConsent(e.target.checked)}
+                            className="accent-[#B84A24]"
+                          />
+                          Share consent
+                        </label>
+                        <button
+                          type="button"
+                          disabled={!debugConsent || isDebugging}
+                          onClick={() => onDebugTestRun(activeTestRun.id, debugConsent)}
+                          className="flex items-center gap-1 rounded bg-[#B84A24] px-2 py-0.5 text-[10.5px] font-semibold text-white hover:bg-[#9C3C1B] disabled:opacity-50"
+                        >
+                          {isDebugging ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <BrainCircuit className="h-3 w-3" />
+                          )}
+                          AI Debug Failure
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {failedResults.length === 0 ? (
+                    <div className="flex flex-1 items-center justify-center text-[11px] text-[#5C5852]">
+                      <span className="flex items-center gap-1 text-[#15803D]">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> No failures in selected run.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="mt-1.5 flex min-h-0 flex-1 gap-2">
+                      <div className="w-1/2 overflow-y-auto space-y-1 pr-1">
+                        {failedResults.map((res) => {
+                          const selected = activeFailure?.id === res.id;
+                          return (
+                            <button
+                              key={res.id}
+                              type="button"
+                              onClick={() => setSelectedFailedTest(res)}
+                              className={`flex w-full items-center gap-1 rounded border px-1.5 py-1 text-left font-mono text-[10.5px] ${
+                                selected
+                                  ? "border-[#FECDCA] bg-[#FEF3F2] text-[#B42318]"
+                                  : "border-[#E6E2DC] bg-[#FFFFFF] text-[#181715] hover:bg-[#F4F2EE]"
+                              }`}
+                            >
+                              <XCircle className="h-3 w-3 shrink-0 text-[#B42318]" />
+                              <span className="truncate">{res.test_name}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="w-1/2 overflow-y-auto rounded border border-[#E6E2DC] bg-[#FFFFFF] p-1.5 font-mono text-[10.5px] text-[#181715]">
+                        {isDebugging && (
+                          <div className="mb-1.5 rounded border border-[#FEDF89] bg-[#FFFAEB] px-2 py-1 font-sans text-[10.5px] text-[#B54708]">
+                            Debugging in compact batches (auto-retrying with Retry-After backoff under 8,000 TPM limit)...
+                          </div>
                         )}
-                        AI Debug Failure
-                      </button>
+                        {activeFailure?.failure_message || activeFailure?.traceback || "No detail"}
+                        {debugAnalysis && debugAnalysis.proposals.length > 0 && (
+                          <div className="mt-1.5 border-t border-[#EFECE7] pt-1 font-sans text-[#B84A24]">
+                            <Bug className="mr-1 inline h-3 w-3" />
+                            {debugAnalysis.proposals.length} proposal(s) ready in Fix Verification.
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
-
-                {failedResults.length === 0 ? (
-                  <div className="flex flex-1 items-center justify-center text-[11px] text-[#686868]">
-                    {activeTestRun ? (
-                      <span className="flex items-center gap-1 text-[#237A45]">
-                        <CheckCircle2 className="h-3.5 w-3.5" /> No failures in selected run.
-                      </span>
-                    ) : (
-                      "No failures recorded."
-                    )}
-                  </div>
-                ) : (
-                  <div className="mt-1.5 flex min-h-0 flex-1 gap-2">
-                    <div className="w-1/2 overflow-y-auto space-y-1 pr-1">
-                      {failedResults.map((res) => {
-                        const selected = activeFailure?.id === res.id;
-                        return (
-                          <button
-                            key={res.id}
-                            type="button"
-                            onClick={() => setSelectedFailedTest(res)}
-                            className={`flex w-full items-center gap-1 rounded border px-1.5 py-1 text-left font-mono text-[10.5px] ${
-                              selected
-                                ? "border-[#FECACA] bg-[#FEF2F2] text-[#B42318]"
-                                : "border-[#E4DED7] bg-[#FFFFFF] text-[#242424] hover:bg-[#F4F1ED]"
-                            }`}
-                          >
-                            <XCircle className="h-3 w-3 shrink-0 text-[#B42318]" />
-                            <span className="truncate">{res.test_name}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="w-1/2 overflow-y-auto rounded border border-[#E4DED7] bg-[#FFFFFF] p-1.5 font-mono text-[10.5px] text-[#242424]">
-                      {isDebugging && (
-                        <div className="mb-1.5 rounded border border-[#FDE68A] bg-[#FFFBEB] px-2 py-1 font-sans text-[10.5px] text-[#A66B12]">
-                          Debugging in compact batches (auto-retrying with Retry-After backoff under 8,000 TPM limit)...
-                        </div>
-                      )}
-                      {activeFailure?.failure_message || activeFailure?.traceback || "No detail"}
-                      {debugAnalysis && debugAnalysis.proposals.length > 0 && (
-                        <div className="mt-1.5 border-t border-[#E4DED7] pt-1 font-sans text-[#A34E2C]">
-                          <Bug className="mr-1 inline h-3 w-3" />
-                          {debugAnalysis.proposals.length} proposal(s) ready in Fix Verification.
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
               </div>
-            </div>
-          )}
+            ))}
 
           {activeTab === "console" && (
             <div className="grid h-full grid-cols-1 gap-3 lg:grid-cols-2">
@@ -599,28 +620,28 @@ export function BottomPanel({
 
           {activeTab === "quality" && (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {summary ? (
+              {summary && summary.status === "completed" ? (
                 <>
-                  <div className="rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-2.5">
-                    <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#686868]">
+                  <div className="rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] p-2.5">
+                    <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
                       Measured AST Metrics
                     </div>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 font-mono text-xs">
                       <div>
-                        <div className="text-[10px] text-[#686868]">Py Files</div>
-                        <div className="font-bold text-[#242424]">
+                        <div className="text-[10px] text-[#5C5852]">Py Files</div>
+                        <div className="font-bold text-[#181715]">
                           {summary.measured_metrics.total_python_files}
                         </div>
                       </div>
                       <div>
-                        <div className="text-[10px] text-[#686868]">Code LOC</div>
-                        <div className="font-bold text-[#242424]">
+                        <div className="text-[10px] text-[#5C5852]">Code LOC</div>
+                        <div className="font-bold text-[#181715]">
                           {summary.measured_metrics.code_lines}
                         </div>
                       </div>
                       <div>
-                        <div className="text-[10px] text-[#686868]">Functions</div>
-                        <div className="font-bold text-[#242424]">
+                        <div className="text-[10px] text-[#5C5852]">Functions</div>
+                        <div className="font-bold text-[#181715]">
                           {summary.measured_metrics.total_functions}
                         </div>
                       </div>

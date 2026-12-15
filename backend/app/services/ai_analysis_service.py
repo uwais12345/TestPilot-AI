@@ -7,6 +7,7 @@ untrusted code or modifying original project files.
 import json
 import math
 import os
+import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,6 +33,41 @@ from app.services.parser_service import parse_project_workspace
 from app.utils.path_safety import is_ignored_dir
 
 SEVERITY_ORDER = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3, "Info": 4}
+
+_REASONING_BLOCK_RE = re.compile(r"<(?:think|reasoning|scratchpad)>.*?</(?:think|reasoning|scratchpad)>", re.I | re.S)
+_SELF_CORRECTION_SENTENCE_RE = re.compile(
+    r"(?:^|\.\s+)(?:Wait,?\s*(?:actually|no|let me)|Actually,?\s*(?:let me|on second thought|this is)|"
+    r"On second thought|Let me (?:re-check|double[- ]?check)|Looking closer,?\s*(?:I see|there is)|"
+    r"Wait—no|Correction:\s*(?:this is not|no ))[^.]*\.?",
+    re.I,
+)
+_CONTRADICTION_PHRASES = (
+    "not actually a bug",
+    "this is not a bug",
+    "false positive",
+    "no defect found",
+    "no issue exists",
+    "safe as written",
+    "nothing to fix",
+    "code is actually correct",
+    "works as intended already",
+)
+
+
+def sanitize_ai_text(text: str) -> str:
+    """Strip internal reasoning tags and meta self-correction chatter from LLM prose."""
+    cleaned = _REASONING_BLOCK_RE.sub(" ", text or "")
+    cleaned = _SELF_CORRECTION_SENTENCE_RE.sub(" ", cleaned)
+    cleaned = " ".join(cleaned.split()).strip(" .;,")
+    if cleaned and cleaned[-1] not in ".!?":
+        cleaned = f"{cleaned}."
+    return cleaned
+
+
+def is_contradictory_ai_finding(title: str, root_cause: str, fix_suggestion: str) -> bool:
+    """Detect self-contradictory findings claiming a reported defect is not actually an issue."""
+    combined = f"{title} {root_cause} {fix_suggestion}".lower()
+    return any(phrase in combined for phrase in _CONTRADICTION_PHRASES)
 
 _AI_SYSTEM_PROMPT = """You are a senior Python software quality assurance and security engineer.
 Analyze the provided Python source files, AST symbols, and static/security findings.
@@ -115,10 +151,10 @@ def _row_to_schema(row: AIFinding) -> AIFindingResponse:
         linked_finding_id=row.linked_finding_id,
         issue_type=row.issue_type,  # type: ignore[arg-type]
         severity=row.severity,  # type: ignore[arg-type]
-        title=row.title,
-        root_cause=row.root_cause,
-        impact=row.impact,
-        fix_suggestion=row.fix_suggestion,
+        title=sanitize_ai_text(row.title).rstrip("."),
+        root_cause=sanitize_ai_text(row.root_cause),
+        impact=sanitize_ai_text(row.impact),
+        fix_suggestion=sanitize_ai_text(row.fix_suggestion),
         suggested_patch=row.suggested_patch,
         confidence=row.confidence,  # type: ignore[arg-type]
         status=row.status,
@@ -272,6 +308,15 @@ def run_ai_project_analysis(db: Session, project: Project) -> AIAnalysisRunRespo
         normalized_path = item.file_path.replace("\\", "/").lstrip("./")
         if normalized_path not in line_limits:
             continue
+        clean_title = sanitize_ai_text(item.title).rstrip(".")
+        clean_root = sanitize_ai_text(item.root_cause)
+        clean_impact = sanitize_ai_text(item.impact)
+        clean_fix = sanitize_ai_text(item.fix_suggestion)
+        if not clean_title or not clean_root or not clean_fix:
+            continue
+        if is_contradictory_ai_finding(clean_title, clean_root, clean_fix):
+            continue
+
         max_line = line_limits[normalized_path]
         line_num = max(1, min(item.line_number, max_line))
         end_line = (
@@ -292,10 +337,10 @@ def run_ai_project_analysis(db: Session, project: Project) -> AIAnalysisRunRespo
             end_line=end_line,
             issue_type=item.issue_type,
             severity=item.severity,
-            title=item.title,
-            root_cause=item.root_cause,
-            impact=item.impact,
-            fix_suggestion=item.fix_suggestion,
+            title=clean_title[:255],
+            root_cause=clean_root,
+            impact=clean_impact or clean_root,
+            fix_suggestion=clean_fix,
             suggested_patch=item.suggested_patch,
             confidence=item.confidence,
             status="Open",
@@ -307,6 +352,7 @@ def run_ai_project_analysis(db: Session, project: Project) -> AIAnalysisRunRespo
         key=lambda f: (SEVERITY_ORDER.get(f.severity, 99), f.file_path, f.line_number)
     )
 
+    clean_summary = sanitize_ai_text(call_res.data.summary)
     completed_at = datetime.now(timezone.utc)
     metrics_meta = {
         "fallback_used": call_res.fallback_used,
@@ -319,7 +365,7 @@ def run_ai_project_analysis(db: Session, project: Project) -> AIAnalysisRunRespo
 
     record.model_used = call_res.model_used
     record.status = "completed"
-    record.summary_text = call_res.data.summary
+    record.summary_text = clean_summary
     record.raw_metrics_json = json.dumps(metrics_meta)
     record.completed_at = completed_at
     db.commit()
@@ -330,7 +376,7 @@ def run_ai_project_analysis(db: Session, project: Project) -> AIAnalysisRunRespo
         status="completed",
         model_used=call_res.model_used,
         fallback_used=call_res.fallback_used,
-        summary_text=call_res.data.summary,
+        summary_text=clean_summary,
         prompt_tokens=call_res.prompt_tokens,
         completion_tokens=call_res.completion_tokens,
         latency_ms=call_res.latency_ms,
@@ -364,7 +410,11 @@ def get_latest_ai_analysis(db: Session, project_id: str) -> AIAnalysisRunRespons
             select(AIFinding).where(AIFinding.ai_analysis_id == latest.id)
         ).all()
     )
-    findings = [_row_to_schema(r) for r in rows]
+    findings = [
+        _row_to_schema(r)
+        for r in rows
+        if not is_contradictory_ai_finding(r.title, r.root_cause, r.fix_suggestion)
+    ]
     findings.sort(
         key=lambda f: (SEVERITY_ORDER.get(f.severity, 99), f.file_path, f.line_number)
     )
@@ -391,7 +441,7 @@ def get_latest_ai_analysis(db: Session, project_id: str) -> AIAnalysisRunRespons
         status=latest.status,
         model_used=latest.model_used,
         fallback_used=bool(meta.get("fallback_used", False)),
-        summary_text=latest.summary_text,
+        summary_text=sanitize_ai_text(latest.summary_text) if latest.summary_text else None,
         prompt_tokens=int(meta.get("prompt_tokens", 0)),
         completion_tokens=int(meta.get("completion_tokens", 0)),
         latency_ms=int(meta.get("latency_ms", 0)),

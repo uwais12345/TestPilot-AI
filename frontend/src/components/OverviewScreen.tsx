@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Code2,
   FolderArchive,
   FolderGit2,
   FolderOpen,
@@ -26,7 +27,6 @@ import type {
   Finding,
   FixVerificationResponse,
   GeneratedTest,
-  LearningStats,
   Project,
   ProjectFilesResponse,
   TestRunResponse,
@@ -36,7 +36,6 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  MetricCard,
   PageContainer,
   PageHeader,
   ResponsiveGrid,
@@ -53,7 +52,6 @@ interface OverviewScreenProps {
   generatedTests: GeneratedTest[];
   activeTestRun: TestRunResponse | null;
   fixVerification: FixVerificationResponse | null;
-  learningStats: LearningStats | null;
   isLoadingWorkspace: boolean;
   isImporting: boolean;
   backendUnavailable: boolean;
@@ -64,11 +62,9 @@ interface OverviewScreenProps {
   onDeleteProject: (projectId: string) => Promise<boolean>;
   onOpenImportModal: () => void;
   onSelectProject: (project: Project) => void;
-  onRunCompleteAnalysis: () => void;
   onNavigateWorkspace: () => void;
   onNavigateTestRunner: () => void;
   onNavigateFixVerification: () => void;
-  onNavigateLearning: () => void;
   onNavigateReports: () => void;
 }
 
@@ -112,7 +108,6 @@ export function OverviewScreen({
   generatedTests,
   activeTestRun,
   fixVerification,
-  learningStats,
   isLoadingWorkspace,
   isImporting,
   backendUnavailable,
@@ -123,11 +118,9 @@ export function OverviewScreen({
   onDeleteProject,
   onOpenImportModal,
   onSelectProject,
-  onRunCompleteAnalysis,
   onNavigateWorkspace,
   onNavigateTestRunner,
   onNavigateFixVerification,
-  onNavigateLearning,
   onNavigateReports,
 }: OverviewScreenProps) {
   const [onboardTab, setOnboardTab] = useState<OnboardTab>("github");
@@ -185,52 +178,28 @@ export function OverviewScreen({
   const testsExecuted = Boolean(activeTestRun);
   const fixVerified = Boolean(fixVerification);
 
-  const nextStep = useMemo(() => {
-    if (!activeProject) {
-      return {
-        label: "Import or load a project",
-        actionLabel: "Import Project",
-        onClick: onOpenImportModal,
-      };
+  const stageSummaryText = useMemo(() => {
+    if (!activeProject) return "Import or load a project below to begin.";
+    if (!staticDone) return "Static code & security scan pending.";
+    if (!aiDone) return "Groq AI reasoning pending.";
+    if (!testsGenerated) return "Automated Pytest generation pending.";
+    if (!testsExecuted) return "Isolated Docker test execution pending.";
+    if ((activeTestRun?.failed ?? 0) + (activeTestRun?.errors ?? 0) > 0 && !fixVerified) {
+      return `${activeTestRun?.failed ?? 0} failing test(s) ready for sandbox fix verification.`;
     }
-    if (!staticDone || !aiDone || !testsGenerated || !testsExecuted) {
-      return {
-        label: !staticDone
-          ? "Static code & security scan pending"
-          : !aiDone
-            ? "Groq AI defect reasoning pending"
-            : !testsGenerated
-              ? "Pytest suite generation pending"
-              : "Isolated Docker execution pending",
-        actionLabel: "Run Complete Pipeline",
-        onClick: onRunCompleteAnalysis,
-      };
+    return "All inspection and verification stages complete.";
+  }, [activeProject, activeTestRun, aiDone, fixVerified, staticDone, testsExecuted, testsGenerated]);
+
+  const stageAction = useMemo(() => {
+    if (!activeProject) return null;
+    if (!testsExecuted) {
+      return { label: "Open Test Runner", onClick: onNavigateTestRunner };
     }
     if ((activeTestRun?.failed ?? 0) + (activeTestRun?.errors ?? 0) > 0 && !fixVerified) {
-      return {
-        label: `${activeTestRun?.failed ?? 0} failing test(s) ready for sandbox fix verification`,
-        actionLabel: "Open Fix Verification",
-        onClick: onNavigateFixVerification,
-      };
+      return { label: "Review Fix Verification", onClick: onNavigateFixVerification };
     }
-    return {
-      label: "All inspection & verification stages complete",
-      actionLabel: "Open Quality Reports",
-      onClick: onNavigateReports,
-    };
-  }, [
-    activeProject,
-    activeTestRun,
-    aiDone,
-    fixVerified,
-    onNavigateFixVerification,
-    onNavigateReports,
-    onOpenImportModal,
-    onRunCompleteAnalysis,
-    staticDone,
-    testsExecuted,
-    testsGenerated,
-  ]);
+    return { label: "View Quality Report", onClick: onNavigateReports };
+  }, [activeProject, activeTestRun, fixVerified, onNavigateFixVerification, onNavigateReports, onNavigateTestRunner, testsExecuted]);
 
   const handleGitHubSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -307,6 +276,11 @@ export function OverviewScreen({
     }
   };
 
+  const locDisplay =
+    staticDone && summary?.measured_metrics
+      ? `${summary.measured_metrics.code_lines} code lines`
+      : "LOC unavailable (pending scan)";
+
   return (
     <>
       <PageContainer
@@ -316,43 +290,45 @@ export function OverviewScreen({
             badge={activeProject ? <StatusPill status={activeProject.status} /> : undefined}
             description={
               activeProject
-                ? `${filesData ? `${filesData.python_files} Python files` : "Workspace active"}${
-                    summary?.measured_metrics ? ` · ${summary.measured_metrics.code_lines} code lines` : ""
-                  } · Isolated read-only analysis`
+                ? `${filesData ? `${filesData.python_files} Python files` : "Workspace active"} · ${locDisplay} · Isolated read-only analysis`
                 : "Import a public GitHub repository, upload a ZIP archive, or inspect the Buggy Store reference project."
             }
             actions={
-              <>
-                {activeProject && (
-                  <button
-                    type="button"
-                    onClick={onNavigateWorkspace}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-medium text-[#181715] transition-colors hover:bg-[#F4F2EE]"
-                  >
-                    Open Code Workspace
-                  </button>
-                )}
+              activeProject ? (
+                <button
+                  type="button"
+                  onClick={onNavigateWorkspace}
+                  className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#9C3C1B]"
+                >
+                  <Code2 className="h-3.5 w-3.5" />
+                  Open Code Workspace
+                </button>
+              ) : (
                 <button
                   type="button"
                   disabled={backendUnavailable || isImporting}
-                  onClick={nextStep.onClick}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#9C3C1B] disabled:opacity-50"
+                  onClick={onOpenImportModal}
+                  className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#9C3C1B] disabled:opacity-50"
                 >
-                  {nextStep.actionLabel}
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <Plus className="h-3.5 w-3.5" />
+                  Import Project
                 </button>
-              </>
+              )
             }
           />
         }
       >
-        {/* Active Project Status & Pipeline Strip */}
+        {/* Active Project Workflow Progress (metrics live strictly in global MetricStrip) */}
         {activeProject &&
           (isLoadingWorkspace ? (
             <LoadingState variant="cards" />
           ) : (
             <SectionCard
-              title={<span className="text-xs font-medium text-[#5C5852]">Next step: <strong className="text-[#181715]">{nextStep.label}</strong></span>}
+              title={
+                <span className="text-xs font-medium text-[#5C5852]">
+                  Workflow status: <strong className="text-[#181715]">{stageSummaryText}</strong>
+                </span>
+              }
               headerRight={
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                   {[
@@ -378,83 +354,56 @@ export function OverviewScreen({
                       {st.label}
                     </span>
                   ))}
-                </div>
-              }
-              footer={
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => setActivityOpen((v) => !v)}
-                    className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#5C5852] hover:text-[#181715]"
-                  >
-                    {activityOpen ? (
-                      <ChevronDown className="h-3.5 w-3.5" />
-                    ) : (
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    )}
-                    Recent Project Activity &amp; Execution State
-                  </button>
-                  {activityOpen && (
-                    <div className="mt-2 grid grid-cols-1 gap-2 pt-1 text-[11.5px] text-[#5C5852] sm:grid-cols-3">
-                      <div>
-                        <span className="font-medium text-[#181715]">Static Engine:</span>{" "}
-                        {staticDone
-                          ? `Completed (${findings.length} findings)`
-                          : summary?.status === "failed"
-                            ? "Failed"
-                            : "Not started"}
-                      </div>
-                      <div>
-                        <span className="font-medium text-[#181715]">Groq AI:</span>{" "}
-                        {aiDone
-                          ? `${aiAnalysis?.model_used} (${aiAnalysis?.findings.length ?? 0} findings)`
-                          : "Not started"}
-                      </div>
-                      <div>
-                        <span className="font-medium text-[#181715]">Sandbox Verification:</span>{" "}
-                        {fixVerification ? fixVerification.verification_status : "Not started"}
-                      </div>
-                    </div>
+                  {stageAction && (
+                    <button
+                      type="button"
+                      onClick={stageAction.onClick}
+                      className="ml-1 inline-flex min-h-[30px] items-center gap-1 rounded-[5px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 py-0.5 text-[11px] font-medium text-[#B84A24] hover:bg-[#FDF3EF]"
+                    >
+                      {stageAction.label}
+                      <ArrowRight className="h-3 w-3" />
+                    </button>
                   )}
                 </div>
               }
               flush
             >
-              <ResponsiveGrid cols={5} divided>
-                <MetricCard
-                  label="Static Findings"
-                  value={staticDone ? findings.length : "Not analysed"}
-                  onClick={onNavigateWorkspace}
-                />
-                <MetricCard
-                  label="AI Findings"
-                  value={aiDone ? aiAnalysis?.findings.length ?? 0 : "Not analysed"}
-                  onClick={onNavigateWorkspace}
-                />
-                <MetricCard
-                  label="Test Execution"
-                  value={
-                    activeTestRun ? `${activeTestRun.passed}/${activeTestRun.total_tests}` : "Not run"
-                  }
-                  onClick={onNavigateTestRunner}
-                />
-                <MetricCard
-                  label="Line Coverage"
-                  value={
-                    activeTestRun && activeTestRun.coverage_percentage !== null
-                      ? `${activeTestRun.coverage_percentage.toFixed(1)}%`
-                      : "Unavailable"
-                  }
-                  tone="accent"
-                  onClick={onNavigateTestRunner}
-                />
-                <MetricCard
-                  label="Learning Patterns"
-                  value={learningStats ? learningStats.total_verified_patterns : 0}
-                  onClick={onNavigateLearning}
-                  className="col-span-2 sm:col-span-1"
-                />
-              </ResponsiveGrid>
+              <div className="px-4 py-2.5">
+                <button
+                  type="button"
+                  onClick={() => setActivityOpen((v) => !v)}
+                  className="flex min-h-[36px] items-center gap-1.5 text-[11.5px] font-medium text-[#5C5852] hover:text-[#181715]"
+                >
+                  {activityOpen ? (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  )}
+                  Recent Project Checkpoints
+                </button>
+                {activityOpen && (
+                  <div className="mt-2 grid grid-cols-1 gap-2 border-t border-[#EFECE7] pt-2.5 pb-1 text-[11.5px] text-[#5C5852] sm:grid-cols-3">
+                    <div>
+                      <span className="font-medium text-[#181715]">Static Engine:</span>{" "}
+                      {staticDone
+                        ? `Completed (${findings.length} findings)`
+                        : summary?.status === "failed"
+                          ? "Failed"
+                          : "Pending"}
+                    </div>
+                    <div>
+                      <span className="font-medium text-[#181715]">Groq AI:</span>{" "}
+                      {aiDone
+                        ? `${aiAnalysis?.model_used} (${aiAnalysis?.findings.length ?? 0} findings)`
+                        : "Pending"}
+                    </div>
+                    <div>
+                      <span className="font-medium text-[#181715]">Sandbox Verification:</span>{" "}
+                      {fixVerification ? fixVerification.verification_status : "Not verified"}
+                    </div>
+                  </div>
+                )}
+              </div>
             </SectionCard>
           ))}
 
@@ -467,7 +416,7 @@ export function OverviewScreen({
               <button
                 type="button"
                 onClick={() => setOnboardExpanded((v) => !v)}
-                className="inline-flex min-h-[32px] items-center gap-1 rounded-[6px] border border-[#E6E2DC] px-2.5 py-1 text-[11.5px] font-medium text-[#5C5852] hover:bg-[#FAF9F7] hover:text-[#181715]"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-[6px] border border-[#E6E2DC] px-2.5 py-1 text-[11.5px] font-medium text-[#5C5852] hover:bg-[#FAF9F7] hover:text-[#181715]"
               >
                 {onboardExpanded ? "Hide import options" : "Import repository / ZIP"}
                 {onboardExpanded ? (
@@ -500,7 +449,7 @@ export function OverviewScreen({
                         setOnboardTab(t.id);
                         setOnboardError(null);
                       }}
-                      className={`flex flex-1 sm:flex-initial min-h-[36px] items-center justify-center gap-1.5 rounded-[5px] px-3 py-1.5 text-xs font-medium transition-colors ${
+                      className={`flex flex-1 sm:flex-initial min-h-[44px] sm:min-h-[36px] items-center justify-center gap-1.5 rounded-[5px] px-3 py-1.5 text-xs font-medium transition-colors ${
                         active
                           ? "bg-[#FFFFFF] text-[#181715] shadow-card"
                           : "text-[#5C5852] hover:text-[#181715]"
@@ -528,12 +477,12 @@ export function OverviewScreen({
                       }}
                       placeholder="https://github.com/owner/repository"
                       aria-label="Public GitHub HTTPS repository URL"
-                      className="min-h-[40px] flex-1 rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] px-3 font-mono text-xs text-[#181715] placeholder:text-[#857F77] focus:border-[#B84A24] focus:bg-[#FFFFFF] focus:outline-none"
+                      className="min-h-[44px] sm:min-h-[40px] flex-1 rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] px-3 font-mono text-xs text-[#181715] placeholder:text-[#857F77] focus:border-[#B84A24] focus:bg-[#FFFFFF] focus:outline-none"
                     />
                     <button
                       type="submit"
                       disabled={!repoUrl.trim() || isImporting || backendUnavailable}
-                      className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#9C3C1B] disabled:opacity-50"
+                      className="inline-flex min-h-[44px] sm:min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#9C3C1B] disabled:opacity-50"
                     >
                       {isImporting ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -592,7 +541,7 @@ export function OverviewScreen({
                     <button
                       type="submit"
                       disabled={!zipFile || isImporting || backendUnavailable}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-2 text-xs font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
+                      className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-2 text-xs font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
                     >
                       {isImporting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       Upload &amp; Inspect ZIP
@@ -621,7 +570,7 @@ export function OverviewScreen({
                       type="button"
                       disabled={isImporting || backendUnavailable}
                       onClick={() => void handleDemoLaunch(false)}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-2 text-xs font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
+                      className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-2 text-xs font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
                     >
                       {isImporting ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -635,7 +584,7 @@ export function OverviewScreen({
                         type="button"
                         disabled={isImporting || backendUnavailable}
                         onClick={() => setConfirmNewDemoModal(true)}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-2 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE] disabled:opacity-50"
+                        className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-2 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE] disabled:opacity-50"
                       >
                         <Plus className="h-3.5 w-3.5 text-[#5C5852]" />
                         New Session
@@ -691,7 +640,7 @@ export function OverviewScreen({
                       value={sourceFilter}
                       onChange={(e) => setSourceFilter(e.target.value as SourceFilter)}
                       aria-label="Filter by source type"
-                      className="min-h-[36px] rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 text-xs text-[#181715] focus:border-[#B84A24] focus:outline-none"
+                      className="min-h-[38px] sm:min-h-[36px] rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 text-xs text-[#181715] focus:border-[#B84A24] focus:outline-none"
                     >
                       <option value="all">All sources</option>
                       <option value="github">GitHub</option>
@@ -705,7 +654,7 @@ export function OverviewScreen({
                         value={sortBy}
                         onChange={(e) => setSortBy(e.target.value as SortKey)}
                         aria-label="Sort projects"
-                        className="min-h-[34px] bg-transparent pl-1.5 pr-1 text-xs text-[#181715] focus:outline-none"
+                        className="min-h-[36px] sm:min-h-[34px] bg-transparent pl-1.5 pr-1 text-xs text-[#181715] focus:outline-none"
                       >
                         <option value="newest">Newest</option>
                         <option value="oldest">Oldest</option>
@@ -721,7 +670,7 @@ export function OverviewScreen({
                         onClick={() => setViewMode("list")}
                         aria-label="List view"
                         aria-pressed={viewMode === "list"}
-                        className={`flex min-h-[28px] min-w-[28px] items-center justify-center rounded-[5px] ${
+                        className={`flex min-h-[34px] min-w-[34px] sm:min-h-[28px] sm:min-w-[28px] items-center justify-center rounded-[5px] ${
                           viewMode === "list"
                             ? "bg-[#FFFFFF] text-[#181715] shadow-card"
                             : "text-[#857F77] hover:text-[#181715]"
@@ -734,7 +683,7 @@ export function OverviewScreen({
                         onClick={() => setViewMode("grid")}
                         aria-label="Grid view"
                         aria-pressed={viewMode === "grid"}
-                        className={`flex min-h-[28px] min-w-[28px] items-center justify-center rounded-[5px] ${
+                        className={`flex min-h-[34px] min-w-[34px] sm:min-h-[28px] sm:min-w-[28px] items-center justify-center rounded-[5px] ${
                           viewMode === "grid"
                             ? "bg-[#FFFFFF] text-[#181715] shadow-card"
                             : "text-[#857F77] hover:text-[#181715]"
@@ -749,11 +698,11 @@ export function OverviewScreen({
             </div>
 
             {filteredProjects.length === 0 ? (
-              <div className="px-6 py-10 text-center text-xs text-[#857F77]">
+              <div className="px-6 py-8 text-center text-xs text-[#857F77]">
                 No projects match your active search or source filter.
               </div>
             ) : viewMode === "list" ? (
-              <div className="divide-y divide-[#EFECE7] max-h-[420px] overflow-y-auto">
+              <div className="max-h-[400px] divide-y divide-[#EFECE7] overflow-y-auto">
                 {filteredProjects.map((proj) => {
                   const isSelected = activeProject?.id === proj.id;
                   const isRenaming = renamingId === proj.id;
@@ -778,13 +727,13 @@ export function OverviewScreen({
                                 if (e.key === "Escape") setRenamingId(null);
                               }}
                               aria-label="New project name"
-                              className="min-h-[34px] w-full sm:w-64 rounded-[6px] border border-[#B84A24] bg-[#FFFFFF] px-2.5 text-xs font-medium text-[#181715] focus:outline-none"
+                              className="min-h-[38px] w-full sm:w-64 rounded-[6px] border border-[#B84A24] bg-[#FFFFFF] px-2.5 text-xs font-medium text-[#181715] focus:outline-none"
                             />
                             <button
                               type="button"
                               disabled={isMutatingProject || !renameDraft.trim()}
                               onClick={() => void submitRename(proj.id)}
-                              className="inline-flex min-h-[34px] items-center gap-1 rounded-[6px] bg-[#B84A24] px-2.5 text-[11px] font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
+                              className="inline-flex min-h-[38px] items-center gap-1 rounded-[6px] bg-[#B84A24] px-3 text-[11px] font-medium text-white hover:bg-[#9C3C1B] disabled:opacity-50"
                             >
                               <Check className="h-3 w-3" />
                               Save
@@ -792,7 +741,7 @@ export function OverviewScreen({
                             <button
                               type="button"
                               onClick={() => setRenamingId(null)}
-                              className="inline-flex min-h-[34px] items-center rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 text-[11px] text-[#5C5852] hover:bg-[#F4F2EE]"
+                              className="inline-flex min-h-[38px] items-center rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 text-[11px] text-[#5C5852] hover:bg-[#F4F2EE]"
                             >
                               Cancel
                             </button>
@@ -839,11 +788,11 @@ export function OverviewScreen({
                       </div>
 
                       {!isRenaming && (
-                        <div className="flex shrink-0 items-center gap-1.5">
+                        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => onSelectProject(proj)}
-                            className="inline-flex min-h-[36px] items-center gap-1 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 py-1 text-[11.5px] font-medium text-[#181715] hover:border-[#B84A24] hover:text-[#B84A24]"
+                            className="inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1 text-[11.5px] font-medium text-[#181715] hover:border-[#B84A24] hover:text-[#B84A24]"
                           >
                             <FolderOpen className="h-3.5 w-3.5" />
                             Open
@@ -855,7 +804,7 @@ export function OverviewScreen({
                               setRenameDraft(proj.name);
                             }}
                             aria-label={`Rename ${proj.name}`}
-                            className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] text-[#5C5852] hover:bg-[#F4F2EE] hover:text-[#181715]"
+                            className="flex min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] items-center justify-center rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] text-[#5C5852] hover:bg-[#F4F2EE] hover:text-[#181715]"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -863,7 +812,7 @@ export function OverviewScreen({
                             type="button"
                             onClick={() => setConfirmDeleteProject(proj)}
                             aria-label={`Delete ${proj.name}`}
-                            className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] text-[#5C5852] hover:border-[#FECDCA] hover:bg-[#FEF3F2] hover:text-[#B42318]"
+                            className="flex min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] items-center justify-center rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] text-[#5C5852] hover:border-[#FECDCA] hover:bg-[#FEF3F2] hover:text-[#B42318]"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -926,7 +875,7 @@ export function OverviewScreen({
                           <button
                             type="button"
                             onClick={() => onSelectProject(proj)}
-                            className="inline-flex min-h-[32px] items-center gap-1 text-xs font-medium text-[#B84A24] hover:underline"
+                            className="inline-flex min-h-[36px] items-center gap-1 text-xs font-medium text-[#B84A24] hover:underline"
                           >
                             Open Workspace
                             <ArrowRight className="h-3 w-3" />
@@ -940,7 +889,7 @@ export function OverviewScreen({
                                 setRenameDraft(proj.name);
                               }}
                               aria-label={`Rename ${proj.name}`}
-                              className="flex min-h-[32px] min-w-[32px] items-center justify-center rounded text-[#5C5852] hover:bg-[#F4F2EE]"
+                              className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded text-[#5C5852] hover:bg-[#F4F2EE]"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
@@ -948,7 +897,7 @@ export function OverviewScreen({
                               type="button"
                               onClick={() => setConfirmDeleteProject(proj)}
                               aria-label={`Delete ${proj.name}`}
-                              className="flex min-h-[32px] min-w-[32px] items-center justify-center rounded text-[#5C5852] hover:bg-[#FEF3F2] hover:text-[#B42318]"
+                              className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded text-[#5C5852] hover:bg-[#FEF3F2] hover:text-[#B42318]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -983,7 +932,7 @@ export function OverviewScreen({
                 type="button"
                 disabled={isMutatingProject}
                 onClick={() => setConfirmDeleteProject(null)}
-                className="min-h-[36px] rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE]"
+                className="min-h-[40px] sm:min-h-[36px] rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE]"
               >
                 Cancel
               </button>
@@ -991,7 +940,7 @@ export function OverviewScreen({
                 type="button"
                 disabled={isMutatingProject}
                 onClick={() => void executeDelete()}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] bg-[#B42318] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#911C13] disabled:opacity-50"
+                className="inline-flex min-h-[40px] sm:min-h-[36px] items-center gap-1.5 rounded-[6px] bg-[#B42318] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#911C13] disabled:opacity-50"
               >
                 {isMutatingProject && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 Delete Project
@@ -1019,7 +968,7 @@ export function OverviewScreen({
               <button
                 type="button"
                 onClick={() => setConfirmNewDemoModal(false)}
-                className="min-h-[36px] rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE]"
+                className="min-h-[40px] sm:min-h-[36px] rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE]"
               >
                 Cancel
               </button>
@@ -1029,7 +978,7 @@ export function OverviewScreen({
                   setConfirmNewDemoModal(false);
                   void handleDemoLaunch(false);
                 }}
-                className="min-h-[36px] rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] px-3 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE]"
+                className="min-h-[40px] sm:min-h-[36px] rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] px-3 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE]"
               >
                 Open Existing Demo
               </button>
@@ -1039,7 +988,7 @@ export function OverviewScreen({
                   setConfirmNewDemoModal(false);
                   void handleDemoLaunch(true);
                 }}
-                className="min-h-[36px] rounded-[6px] bg-[#B84A24] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#9C3C1B]"
+                className="min-h-[40px] sm:min-h-[36px] rounded-[6px] bg-[#B84A24] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#9C3C1B]"
               >
                 Create Fresh Session
               </button>
