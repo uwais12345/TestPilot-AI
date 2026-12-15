@@ -65,4 +65,4 @@
 
 ### 2.5 Persistent Self-Learning Retrieval & Reporting
 - **Self-Learning (`learning_service.py`):** Stores verified patterns and correction strategies in `learning_patterns`. Uses `scikit-learn` TF-IDF cosine similarity (with snake_case identifier expansion, `threshold=0.12`, `top_k=3`) to retrieve advisory patterns for future AI analyses. Rejected patterns are excluded permanently.
-- **Quality Reporting (`report_service.py`):** Assembles persisted SQLite records into a structured JSON report and sanitized Markdown download without double-counting overlapping static and AI findings.
+- **Quality Reporting (`report_service.py`):** Assembles persisted SQLite records into a structured JSON report and sanitized Markdown download without double-counting overlapping static and AI findingss.
