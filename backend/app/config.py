@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     groq_fallback_model: str = "openai/gpt-oss-20b"
     groq_timeout_seconds: int = 60
     groq_api_base: str = "https://api.groq.com/openai/v1"
+    groq_tpm_limit: int = 8000
+    groq_max_retries: int = 3
+    groq_retry_base_seconds: float = 2.0
+    groq_retry_max_seconds: float = 25.0
     max_ai_files_per_run: int = 12
 
     # Phase 3 Docker runner & self-learning configuration

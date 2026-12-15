@@ -357,7 +357,7 @@ export function TestRunnerScreen({
                       className="flex items-center gap-1.5 rounded-[6px] bg-[#BF5428] px-3.5 py-1.5 font-semibold text-white hover:bg-[#A94420] disabled:opacity-50"
                     >
                       {isDebugging && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      AI Debug Failure
+                      {isDebugging ? "Debugging Batches (Rate-Limit Safe)..." : "AI Debug Failure"}
                     </button>
                     {debugAnalysis && (
                       <button
@@ -369,6 +369,11 @@ export function TestRunnerScreen({
                       </button>
                     )}
                   </div>
+                  {isDebugging && (
+                    <div className="w-full rounded-[6px] border border-[#FCD34D] bg-[#FEF3C7] px-3 py-2 text-[11.5px] text-[#92400E]">
+                      Processing failed tests in compact context batches with automatic Retry-After backoff if Groq approaches its 8,000 TPM limit. Previous results remain preserved.
+                    </div>
+                  )}
                 </div>
               )}
 

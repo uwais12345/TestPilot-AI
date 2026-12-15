@@ -31,6 +31,11 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // Ignore non-JSON error body
     }
+    if (response.status === 429 && !detail.toLowerCase().includes("wait")) {
+      const retryAfter = response.headers.get("Retry-After");
+      const waitMsg = retryAfter ? ` Please wait ~${retryAfter}s and try again.` : " Please wait a moment and try again.";
+      detail = `${detail}${waitMsg}`;
+    }
     throw new Error(detail);
   }
   return (await response.json()) as T;

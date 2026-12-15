@@ -6,6 +6,7 @@ against imported project workspaces during Phase 2.
 
 import ast
 import json
+import math
 import os
 import re
 import uuid
@@ -24,7 +25,7 @@ from app.schemas.schemas import (
     GeneratedTestsListResponse,
     GroqGeneratedTestPayload,
 )
-from app.services.exceptions import GroqServiceError
+from app.services.exceptions import GroqRateLimitError, GroqServiceError
 from app.services.groq_client import call_groq_structured
 from app.services.parser_service import parse_project_workspace
 from app.utils.path_safety import SecurityValidationError, is_ignored_dir, validate_relative_path
@@ -243,6 +244,16 @@ def generate_tests_for_project(
                 temperature=0.1,
                 max_tokens=3000,
             )
+        except GroqRateLimitError as exc:
+            retry_secs = max(1, math.ceil(exc.retry_after_seconds or 5.0))
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=(
+                    f"{exc} Wait ~{retry_secs}s and retry. "
+                    "Previous analysis and generated tests remain preserved."
+                ),
+                headers={"Retry-After": str(retry_secs)},
+            ) from exc
         except GroqServiceError as exc:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,

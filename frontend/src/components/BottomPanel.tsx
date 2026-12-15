@@ -408,6 +408,11 @@ export function BottomPanel({
                       })}
                     </div>
                     <div className="w-1/2 overflow-y-auto rounded border border-[#F0DDD1] bg-[#FFF8F3] p-1.5 font-mono text-[10.5px] text-[#2A1A14]">
+                      {isDebugging && (
+                        <div className="mb-1.5 rounded border border-[#FCD34D] bg-[#FEF3C7] px-2 py-1 font-sans text-[10.5px] text-[#92400E]">
+                          Debugging in compact batches (auto-retrying with Retry-After backoff if Groq 8,000 TPM limit is reached)...
+                        </div>
+                      )}
                       {activeFailure?.failure_message || activeFailure?.traceback || "No detail"}
                       {debugAnalysis && debugAnalysis.proposals.length > 0 && (
                         <div className="mt-1.5 border-t border-[#F0DDD1] pt-1 text-[#9A4A2A] font-sans">

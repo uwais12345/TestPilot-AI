@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../services/api";
 import type {
   AIAnalysisRunResponse,
@@ -76,6 +76,9 @@ export function useWorkspace() {
   const [isVerifyingFix, setIsVerifyingFix] = useState(false);
   const [isLoadingFile, setIsLoadingFile] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Synchronous in-flight locks prevent duplicate requests from rapid clicks
+  const inFlightLocks = useRef<Set<string>>(new Set());
 
   const refreshLearning = useCallback(async () => {
     try {
@@ -268,7 +271,8 @@ export function useWorkspace() {
   );
 
   const handleRunAnalysis = useCallback(async () => {
-    if (!activeProject) return;
+    if (!activeProject || inFlightLocks.current.has("static")) return;
+    inFlightLocks.current.add("static");
     setIsAnalyzing(true);
     setError(null);
     try {
@@ -295,12 +299,14 @@ export function useWorkspace() {
         // Ignore
       }
     } finally {
+      inFlightLocks.current.delete("static");
       setIsAnalyzing(false);
     }
   }, [activeProject, openFile]);
 
   const handleRunAiAnalysis = useCallback(async () => {
-    if (!activeProject) return;
+    if (!activeProject || inFlightLocks.current.has("ai")) return;
+    inFlightLocks.current.add("ai");
     setIsAiAnalyzing(true);
     setError(null);
     try {
@@ -317,13 +323,15 @@ export function useWorkspace() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Groq AI analysis failed.");
     } finally {
+      inFlightLocks.current.delete("ai");
       setIsAiAnalyzing(false);
     }
   }, [activeProject, openFile, refreshLearning]);
 
   const handleGenerateTests = useCallback(
     async (targetFile?: string | null) => {
-      if (!activeProject) return;
+      if (!activeProject || inFlightLocks.current.has("gentests")) return;
+      inFlightLocks.current.add("gentests");
       setIsGeneratingTests(true);
       setError(null);
       try {
@@ -333,6 +341,7 @@ export function useWorkspace() {
       } catch (err) {
         setError(err instanceof Error ? err.message : "Pytest generation failed.");
       } finally {
+        inFlightLocks.current.delete("gentests");
         setIsGeneratingTests(false);
       }
     },
@@ -368,6 +377,8 @@ export function useWorkspace() {
 
   const handleDebugTestRun = useCallback(
     async (runId: string, sourceSharingConsent: boolean) => {
+      if (inFlightLocks.current.has("debug")) return;
+      inFlightLocks.current.add("debug");
       setIsDebugging(true);
       setError(null);
       try {
@@ -376,6 +387,7 @@ export function useWorkspace() {
       } catch (err) {
         setError(err instanceof Error ? err.message : "AI failure debugging failed.");
       } finally {
+        inFlightLocks.current.delete("debug");
         setIsDebugging(false);
       }
     },
@@ -384,7 +396,8 @@ export function useWorkspace() {
 
   const handleVerifyFixInSandbox = useCallback(
     async (proposal: DebugProposal, approvalGranted: boolean) => {
-      if (!activeProject || !activeTestRun) return;
+      if (!activeProject || !activeTestRun || inFlightLocks.current.has("verify")) return;
+      inFlightLocks.current.add("verify");
       setIsVerifyingFix(true);
       setError(null);
       try {
@@ -406,6 +419,7 @@ export function useWorkspace() {
       } catch (err) {
         setError(err instanceof Error ? err.message : "Sandbox fix verification failed.");
       } finally {
+        inFlightLocks.current.delete("verify");
         setIsVerifyingFix(false);
       }
     },

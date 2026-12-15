@@ -5,6 +5,7 @@ untrusted code or modifying original project files.
 """
 
 import json
+import math
 import os
 import uuid
 from datetime import datetime, timezone
@@ -23,7 +24,7 @@ from app.schemas.schemas import (
     GroqAIAnalysisPayload,
     RetrievedPatternInfo,
 )
-from app.services.exceptions import GroqServiceError
+from app.services.exceptions import GroqRateLimitError, GroqServiceError
 from app.services.groq_client import call_groq_structured
 from app.services.learning_service import retrieve_relevant_patterns
 from app.services.parser_service import parse_project_workspace
@@ -219,6 +220,28 @@ def run_ai_project_analysis(db: Session, project: Project) -> AIAnalysisRunRespo
             temperature=0.1,
             max_tokens=3000,
         )
+    except GroqRateLimitError as exc:
+        retry_secs = max(1, math.ceil(exc.retry_after_seconds or 5.0))
+        prior_completed = db.scalars(
+            select(AIAnalysis)
+            .where(AIAnalysis.project_id == project.id, AIAnalysis.status == "completed")
+            .limit(1)
+        ).first()
+        if prior_completed:
+            db.delete(record)
+        else:
+            record.status = "failed"
+            record.completed_at = datetime.now(timezone.utc)
+            record.summary_text = str(exc)
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                f"{exc} Wait ~{retry_secs}s and retry. "
+                "Previous analysis and test results remain preserved."
+            ),
+            headers={"Retry-After": str(retry_secs)},
+        ) from exc
     except GroqServiceError as exc:
         record.status = "failed"
         record.completed_at = datetime.now(timezone.utc)
