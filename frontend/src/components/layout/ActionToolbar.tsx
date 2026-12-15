@@ -37,7 +37,7 @@ export function ActionToolbar({
         {leftSlot}
         {hasSearch && (
           <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#857F77]" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#68635C]" />
             <input
               type="search"
               value={searchValue ?? ""}
@@ -51,7 +51,7 @@ export function ActionToolbar({
                 type="button"
                 onClick={() => onSearchChange("")}
                 aria-label="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#857F77] hover:text-[#181715]"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#68635C] hover:text-[#181715]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

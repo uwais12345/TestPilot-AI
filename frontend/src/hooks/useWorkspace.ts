@@ -182,8 +182,10 @@ export function useWorkspace() {
     setFixVerification(null);
     try {
       const dbg = await api.getDebugAnalysis(run.id);
+      if (activeProjectIdRef.current !== run.project_id) return;
       setDebugAnalysis(dbg);
     } catch {
+      if (activeProjectIdRef.current !== run.project_id) return;
       setDebugAnalysis(null);
     }
   }, []);

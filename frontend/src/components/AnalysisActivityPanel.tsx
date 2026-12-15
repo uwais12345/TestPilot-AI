@@ -234,7 +234,7 @@ export function AnalysisActivityPanel({
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-[#857F77]">
+                      <span className="font-mono text-[11px] text-[#68635C]">
                         {String(index + 1).padStart(2, "0")}
                       </span>
                       <span className="text-[13px] font-semibold text-[#181715]">{step.title}</span>
@@ -250,7 +250,7 @@ export function AnalysisActivityPanel({
                     {step.state}
                   </span>
                   {step.timestamp && (
-                    <span className="flex items-center gap-1 font-mono text-[10px] text-[#857F77]">
+                    <span className="flex items-center gap-1 font-mono text-[10px] text-[#68635C]">
                       <Clock className="h-2.5 w-2.5" />
                       {new Date(step.timestamp).toLocaleString()}
                     </span>

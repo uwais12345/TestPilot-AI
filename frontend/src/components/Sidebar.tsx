@@ -301,7 +301,7 @@ export function Sidebar({
           {NAV_GROUPS.map((group) => (
             <div key={group.heading}>
               {!compact && (
-                <div className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#857F77]">
+                <div className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#68635C]">
                   {group.heading}
                 </div>
               )}
@@ -334,7 +334,7 @@ export function Sidebar({
                         compact ? "justify-center px-0" : ""
                       } ${
                         locked
-                          ? "cursor-not-allowed text-[#A8A199]"
+                          ? "cursor-not-allowed text-[#68635C]"
                           : active
                             ? "bg-[#EAE5DD]/90 font-semibold text-[#181715]"
                             : "font-medium text-[#5C5852] hover:bg-[#EAE5DD]/50 hover:text-[#181715]"
@@ -342,7 +342,7 @@ export function Sidebar({
                     >
                       <Icon
                         className={`h-4 w-4 shrink-0 ${
-                          active ? "text-[#B84A24]" : locked ? "text-[#B9B2AA]" : "text-[#66615B]"
+                          active ? "text-[#B84A24]" : locked ? "text-[#78726A]" : "text-[#66615B]"
                         }`}
                       />
                       {!compact && <span className="truncate">{item.label}</span>}
@@ -359,7 +359,7 @@ export function Sidebar({
           {!compact ? (
             <div className="space-y-2.5">
               <div className="flex items-center justify-between px-0.5">
-                <span className="text-[11px] font-medium text-[#857F77]">System status</span>
+                <span className="text-[11px] font-medium text-[#68635C]">System status</span>
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
                     allOperational
@@ -383,7 +383,7 @@ export function Sidebar({
                       className="flex items-center justify-between gap-2 px-0.5 leading-none"
                     >
                       <span className="flex min-w-0 items-center gap-2 text-[#5C5852]">
-                        <SvcIcon className="h-3.5 w-3.5 shrink-0 text-[#857F77]" />
+                        <SvcIcon className="h-3.5 w-3.5 shrink-0 text-[#68635C]" />
                         <span className="truncate">{svc.label}</span>
                       </span>
                       <span
@@ -399,7 +399,7 @@ export function Sidebar({
 
               <div
                 className={`border-t border-[#E6E2DC] pt-2 px-0.5 text-[11px] ${
-                  allOperational ? "text-[#15803D] font-medium" : "text-[#857F77]"
+                  allOperational ? "text-[#146C34] font-medium" : "text-[#68635C]"
                 }`}
               >
                 {summaryText}

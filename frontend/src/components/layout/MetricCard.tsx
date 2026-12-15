@@ -29,7 +29,7 @@ export function MetricCard({
   className = "",
 }: MetricCardProps) {
   const isUnavailable = value === "—";
-  const valueToneClass = isUnavailable && tone === "default" ? "text-[#857F77]" : VALUE_TONE[tone];
+  const valueToneClass = isUnavailable && tone === "default" ? "text-[#68635C]" : VALUE_TONE[tone];
 
   const inner = (
     <div className="flex h-full min-w-0 flex-col justify-between gap-1.5">

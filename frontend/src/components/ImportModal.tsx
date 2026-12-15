@@ -182,7 +182,7 @@ export function ImportModal({
                   if (validationError) setValidationError(null);
                 }}
                 placeholder="https://github.com/owner/repository"
-                className="min-h-[40px] w-full rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] px-3 py-2 font-mono text-xs text-[#181715] placeholder:text-[#857F77] focus:border-[#B84A24] focus:bg-[#FFFFFF] focus:outline-none"
+                className="min-h-[40px] w-full rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] px-3 py-2 font-mono text-xs text-[#181715] placeholder:text-[#68635C] focus:border-[#B84A24] focus:bg-[#FFFFFF] focus:outline-none"
               />
               <button
                 type="submit"

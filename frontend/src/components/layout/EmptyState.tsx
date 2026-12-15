@@ -75,7 +75,7 @@ export function EmptyState({
         </div>
       )}
 
-      {footer && <div className="mt-4 text-[11px] text-[#857F77]">{footer}</div>}
+      {footer && <div className="mt-4 text-[11px] text-[#68635C]">{footer}</div>}
     </div>
   );
 }

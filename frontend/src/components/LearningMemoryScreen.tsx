@@ -70,7 +70,7 @@ export function LearningMemoryScreen({
             <button
               type="button"
               onClick={() => setShowGlobalTechDetails((v) => !v)}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE]"
+              className="inline-flex min-h-[40px] sm:min-h-[36px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE]"
             >
               {showGlobalTechDetails ? (
                 <ChevronDown className="h-3.5 w-3.5 text-[#5C5852]" />
@@ -128,7 +128,7 @@ export function LearningMemoryScreen({
         >
           <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
             <div>
-              <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+              <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#68635C]">
                 Retrieval Algorithm
               </span>
               <div className="mt-1 font-mono text-[#181715]">
@@ -136,7 +136,7 @@ export function LearningMemoryScreen({
               </div>
             </div>
             <div>
-              <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+              <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#68635C]">
                 Cosine Similarity Threshold
               </span>
               <div className="mt-1 font-mono text-[#181715]">
@@ -172,7 +172,7 @@ export function LearningMemoryScreen({
             searchAriaLabel="Search stored learning patterns"
             rightSlot={
               <div className="flex flex-wrap items-center gap-1">
-                <Filter className="mr-1 h-3.5 w-3.5 shrink-0 text-[#857F77]" />
+                <Filter className="mr-1 h-3.5 w-3.5 shrink-0 text-[#68635C]" />
                 {(
                   [
                     "All",
@@ -186,7 +186,7 @@ export function LearningMemoryScreen({
                     key={st}
                     type="button"
                     onClick={() => setStatusFilter(st)}
-                    className={`min-h-[36px] sm:min-h-[32px] rounded-[5px] border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    className={`min-h-[40px] sm:min-h-[32px] rounded-[5px] border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                       statusFilter === st
                         ? "border-[#B84A24] bg-[#B84A24] text-white"
                         : "border-[#E6E2DC] bg-[#FAF9F7] text-[#5C5852] hover:text-[#181715]"
@@ -256,7 +256,7 @@ export function LearningMemoryScreen({
                                   ? "Excluded (Rejected)"
                                   : "Pending Developer Feedback"}
                             </span>
-                            <span className="font-mono text-[11px] text-[#857F77]">
+                            <span className="font-mono text-[11px] text-[#68635C]">
                               Reused {pat.retrieval_count}x · Failed: {pat.baseline_failed_tests} →{" "}
                               {pat.corrected_failed_tests}
                             </span>
@@ -300,7 +300,7 @@ export function LearningMemoryScreen({
 
                       <div className="mt-3.5 grid grid-cols-1 gap-4 md:grid-cols-2">
                         <div className="border-l-2 border-[#EAE6DF] pl-3.5">
-                          <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+                          <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#68635C]">
                             Root Cause
                           </div>
                           <p className="mt-1 leading-relaxed text-[#181715]">{pat.root_cause}</p>
@@ -315,11 +315,11 @@ export function LearningMemoryScreen({
                         </div>
                       </div>
 
-                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#857F77]">
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#68635C]">
                         <button
                           type="button"
                           onClick={() => togglePatternTech(pat.id)}
-                          className="inline-flex items-center gap-1 font-medium text-[#5C5852] hover:text-[#181715]"
+                          className="inline-flex min-h-[40px] sm:min-h-[28px] items-center gap-1 font-medium text-[#5C5852] hover:text-[#181715]"
                         >
                           {techOpen ? (
                             <ChevronDown className="h-3.5 w-3.5" />

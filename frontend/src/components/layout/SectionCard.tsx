@@ -42,7 +42,7 @@ export function SectionCard({
         >
           <div className="min-w-0">
             {title && <h2 className={TOKENS.typography.sectionTitle}>{title}</h2>}
-            {description && <p className="mt-0.5 text-[12px] text-[#857F77]">{description}</p>}
+            {description && <p className="mt-0.5 text-[12px] text-[#68635C]">{description}</p>}
           </div>
           {headerRight && <div className="flex shrink-0 flex-wrap items-center gap-2">{headerRight}</div>}
         </div>

@@ -28,7 +28,7 @@ export const SEVERITY_STYLES: Record<
   },
   Info: {
     badge: "bg-[#F4F2EE] text-[#5C5852] border-[#E6E2DC]",
-    dot: "bg-[#857F77]",
+    dot: "bg-[#68635C]",
     border: "border-[#E6E2DC]",
   },
 };
@@ -128,7 +128,7 @@ export function tokenizePythonLine(line: string): SyntaxToken[] {
     } else if (val.startsWith('"') || val.startsWith("'")) {
       tokens.push({ text: val, className: "text-[#237A45]" });
     } else if (val.startsWith("@")) {
-      tokens.push({ text: val, className: "text-[#A66B12]" });
+      tokens.push({ text: val, className: "text-[#9A5B0C]" });
     } else if (PYTHON_KEYWORDS.has(val)) {
       tokens.push({ text: val, className: "text-[#6D28D9] font-medium" });
     } else if (PYTHON_BUILTINS.has(val)) {
@@ -136,7 +136,7 @@ export function tokenizePythonLine(line: string): SyntaxToken[] {
     } else if (PYTHON_TYPES.has(val)) {
       tokens.push({ text: val, className: "text-[#0F766E]" });
     } else if (/^\d/.test(val)) {
-      tokens.push({ text: val, className: "text-[#A66B12]" });
+      tokens.push({ text: val, className: "text-[#9A5B0C]" });
     } else if (/^[=+\-*/<>!&|%^~]+$/.test(val)) {
       tokens.push({ text: val, className: "text-[#525252]" });
     } else {

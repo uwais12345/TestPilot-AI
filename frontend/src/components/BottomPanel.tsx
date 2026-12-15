@@ -237,7 +237,7 @@ export function BottomPanel({
                 <div className="flex flex-col justify-between rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] p-2.5 lg:col-span-3">
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+                      <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#68635C]">
                         Execution Summary
                       </span>
                       {testRuns.length > 0 && (
@@ -298,7 +298,7 @@ export function BottomPanel({
 
                 <div className="flex flex-col justify-between rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] p-2.5 lg:col-span-5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+                    <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#68635C]">
                       Pass Rate &amp; Fix Comparison
                     </span>
                     {fixVerification && (
@@ -359,14 +359,14 @@ export function BottomPanel({
                     )}
                   </div>
 
-                  <div className="text-[10px] text-[#857F77]">
+                  <div className="text-[10px] text-[#68635C]">
                     Coverage measures executed lines; pass rate measures assertions.
                   </div>
                 </div>
 
                 <div className="flex flex-col rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] p-2.5 lg:col-span-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+                    <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#68635C]">
                       Failed Tests ({failedResults.length})
                     </span>
                     {failedResults.length > 0 && (
@@ -623,7 +623,7 @@ export function BottomPanel({
               {summary && summary.status === "completed" ? (
                 <>
                   <div className="rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] p-2.5">
-                    <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+                    <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#68635C]">
                       Measured AST Metrics
                     </div>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 font-mono text-xs">

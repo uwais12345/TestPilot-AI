@@ -161,7 +161,7 @@ export function AIAnalysisScreen({
               <button
                 type="button"
                 onClick={() => setShowPatterns((v) => !v)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-[5px] border border-[#E6E2DC] bg-[#FAF9F7] px-2.5 py-1 text-[11px] font-medium text-[#181715] hover:bg-[#F4F2EE]"
+                className="inline-flex min-h-[40px] sm:min-h-[30px] shrink-0 items-center gap-1 rounded-[5px] border border-[#E6E2DC] bg-[#FAF9F7] px-2.5 py-1 text-[11px] font-medium text-[#181715] hover:bg-[#F4F2EE]"
               >
                 <Database className="h-3 w-3 text-[#B84A24]" />
                 {retrievedPatterns.length} memory hint{retrievedPatterns.length > 1 ? "s" : ""}
@@ -210,7 +210,7 @@ export function AIAnalysisScreen({
             Secrets redacted before Groq request · Explicit consent enforced
           </span>
           {aiAnalysis && (
-            <span className="font-mono text-[#857F77]">
+            <span className="font-mono text-[#68635C]">
               {findings.length} findings · {tokenTotal.toLocaleString()} tokens
             </span>
           )}
@@ -221,7 +221,7 @@ export function AIAnalysisScreen({
           type="button"
           disabled={isAiAnalyzing || !aiReady}
           onClick={onRequestAiAnalysis}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#9C3C1B] disabled:opacity-50"
+          className="inline-flex min-h-[40px] sm:min-h-[36px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#9C3C1B] disabled:opacity-50"
         >
           {isAiAnalyzing ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -391,7 +391,7 @@ export function AIAnalysisScreen({
                           {f.severity}
                         </span>
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#857F77]">
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#68635C]">
                         <span className="truncate font-mono text-[#5C5852]">
                           {f.file_path}:{f.line_number}
                         </span>
@@ -408,13 +408,13 @@ export function AIAnalysisScreen({
                   {mobileOpen && (
                     <div className="border-t border-[#EFECE7] bg-[#FAF9F7] px-3.5 py-3 text-xs space-y-2.5 lg:hidden">
                       <div>
-                        <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+                        <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#68635C]">
                           Root Cause
                         </div>
                         <p className="mt-0.5 leading-relaxed text-[#181715]">{f.root_cause}</p>
                       </div>
                       <div>
-                        <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+                        <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#68635C]">
                           Suggested Correction
                         </div>
                         <p className="mt-0.5 leading-relaxed text-[#15803D]">{f.fix_suggestion}</p>
@@ -440,7 +440,7 @@ export function AIAnalysisScreen({
           </div>
 
           {activeFinding && (
-            <div className="hidden lg:flex lg:col-span-7 lg:sticky lg:top-0 lg:max-h-[calc(100vh-195px)] flex-col overflow-y-auto rounded-[8px] border border-[#EAE6DF] bg-[#FFFFFF]">
+            <div className="hidden lg:flex lg:col-span-7 flex-col rounded-[8px] border border-[#EAE6DF] bg-[#FFFFFF]">
               <div className="flex items-start justify-between gap-3 border-b border-[#EFECE7] px-5 py-4">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -465,7 +465,7 @@ export function AIAnalysisScreen({
                         ? "Linked to Static Defect"
                         : "AI Hypothesis (Unverified)"}
                     </span>
-                    <span className="font-mono text-[11px] text-[#857F77]">
+                    <span className="font-mono text-[11px] text-[#68635C]">
                       Confidence: {activeFinding.confidence}
                     </span>
                   </div>
@@ -492,14 +492,14 @@ export function AIAnalysisScreen({
 
               <div className="divide-y divide-[#EFECE7] px-5 text-[13px]">
                 <div className="py-4">
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#857F77]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#68635C]">
                     Root Cause Analysis
                   </div>
                   <p className="mt-1.5 leading-relaxed text-[#181715]">{activeFinding.root_cause}</p>
                 </div>
 
                 <div className="py-4">
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#857F77]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#68635C]">
                     Observed / Potential Impact
                   </div>
                   <p className="mt-1.5 leading-relaxed text-[#5C5852]">{activeFinding.impact}</p>
@@ -519,7 +519,7 @@ export function AIAnalysisScreen({
                 {activeFinding.suggested_patch && (
                   <div className="py-4">
                     <div className="mb-2 flex items-center justify-between">
-                      <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#857F77]">
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#68635C]">
                         Suggested Patch (Read-Only Advisory)
                       </span>
                       <button

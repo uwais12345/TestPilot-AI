@@ -141,6 +141,7 @@ export function OverviewScreen({
   const [confirmNewDemoModal, setConfirmNewDemoModal] = useState(false);
   const [isMutatingProject, setIsMutatingProject] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
+  const [showAllProjects, setShowAllProjects] = useState(false);
 
   const existingDemos = useMemo(
     () => projects.filter((p) => p.source_type === "demo"),
@@ -303,17 +304,17 @@ export function OverviewScreen({
                   <Code2 className="h-3.5 w-3.5" />
                   Open Code Workspace
                 </button>
-              ) : (
+              ) : !onboardExpanded ? (
                 <button
                   type="button"
                   disabled={backendUnavailable || isImporting}
-                  onClick={onOpenImportModal}
+                  onClick={() => setOnboardExpanded(true)}
                   className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#9C3C1B] disabled:opacity-50"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Import Project
+                  New Analysis Session
                 </button>
-              )
+              ) : undefined
             }
           />
         }
@@ -344,7 +345,7 @@ export function OverviewScreen({
                       className={`inline-flex items-center gap-1.5 rounded-[5px] px-2 py-0.5 font-medium ${
                         st.done
                           ? "bg-[#F0FDF4] text-[#15803D]"
-                          : "bg-[#F4F2EE] text-[#857F77]"
+                          : "bg-[#F4F2EE] text-[#68635C]"
                       }`}
                     >
                       <span
@@ -359,7 +360,7 @@ export function OverviewScreen({
                     <button
                       type="button"
                       onClick={stageAction.onClick}
-                      className="ml-1 inline-flex min-h-[30px] items-center gap-1 rounded-[5px] px-2 py-0.5 text-[12px] font-medium text-[#B84A24] hover:bg-[#FDF3EF]"
+                      className="ml-1 inline-flex min-h-[40px] sm:min-h-[30px] items-center gap-1 rounded-[5px] px-2 py-0.5 text-[12px] font-medium text-[#B84A24] hover:bg-[#FDF3EF]"
                     >
                       {stageAction.label}
                       <ArrowRight className="h-3 w-3" />
@@ -372,7 +373,7 @@ export function OverviewScreen({
                 <button
                   type="button"
                   onClick={() => setActivityOpen((v) => !v)}
-                  className="flex min-h-[32px] items-center gap-1.5 text-[12px] font-medium text-[#5C5852] hover:text-[#181715]"
+                  className="flex min-h-[40px] sm:min-h-[32px] items-center gap-1.5 text-[12px] font-medium text-[#5C5852] hover:text-[#181715]"
                 >
                   {activityOpen ? (
                     <ChevronDown className="h-3.5 w-3.5" />
@@ -417,7 +418,7 @@ export function OverviewScreen({
               <button
                 type="button"
                 onClick={() => setOnboardExpanded((v) => !v)}
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF] px-3 py-1 text-[12px] font-medium text-[#5C5852] hover:text-[#181715]"
+                className="inline-flex min-h-[40px] sm:min-h-[36px] items-center gap-1 rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF] px-3 py-1 text-[12px] font-medium text-[#5C5852] hover:text-[#181715]"
               >
                 {onboardExpanded ? "Hide import options" : "Import repository / ZIP"}
                 {onboardExpanded ? (
@@ -477,7 +478,7 @@ export function OverviewScreen({
                       }}
                       placeholder="https://github.com/owner/repository"
                       aria-label="Public GitHub HTTPS repository URL"
-                      className="min-h-[44px] sm:min-h-[40px] flex-1 rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] px-3 font-mono text-xs text-[#181715] placeholder:text-[#857F77] focus:border-[#B84A24] focus:bg-[#FFFFFF] focus:outline-none"
+                      className="min-h-[44px] sm:min-h-[40px] flex-1 rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] px-3 font-mono text-xs text-[#181715] placeholder:text-[#68635C] focus:border-[#B84A24] focus:bg-[#FFFFFF] focus:outline-none"
                     />
                     <button
                       type="submit"
@@ -492,7 +493,7 @@ export function OverviewScreen({
                       Clone Repository
                     </button>
                   </div>
-                  <p className="flex items-center gap-1.5 text-[11px] text-[#857F77]">
+                  <p className="flex items-center gap-1.5 text-[11px] text-[#68635C]">
                     <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#15803D]" />
                     Restricted to public <code className="font-mono text-[#5C5852]">https://github.com/</code> URLs with git hooks, filters, and submodules disabled.
                   </p>
@@ -523,7 +524,7 @@ export function OverviewScreen({
                     <span className="mt-2 text-xs font-medium text-[#181715]">
                       {zipFile ? zipFile.name : "Drop a Python .zip archive here or click to browse"}
                     </span>
-                    <span className="mt-1 text-[11px] text-[#857F77]">
+                    <span className="mt-1 text-[11px] text-[#68635C]">
                       {zipFile
                         ? `${(zipFile.size / 1024).toFixed(1)} KB selected`
                         : "Supports .py, requirements.txt, pyproject.toml · Max 10 MB · Traversal & symlinks blocked"}
@@ -649,7 +650,7 @@ export function OverviewScreen({
                     </select>
 
                     <div className="inline-flex items-center rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-2">
-                      <ArrowUpDown className="h-3 w-3 text-[#857F77]" />
+                      <ArrowUpDown className="h-3 w-3 text-[#68635C]" />
                       <select
                         value={sortBy}
                         onChange={(e) => setSortBy(e.target.value as SortKey)}
@@ -670,10 +671,10 @@ export function OverviewScreen({
                         onClick={() => setViewMode("list")}
                         aria-label="List view"
                         aria-pressed={viewMode === "list"}
-                        className={`flex min-h-[34px] min-w-[34px] sm:min-h-[28px] sm:min-w-[28px] items-center justify-center rounded-[5px] ${
+                        className={`flex min-h-[40px] min-w-[40px] sm:min-h-[30px] sm:min-w-[30px] items-center justify-center rounded-[5px] ${
                           viewMode === "list"
-                            ? "bg-[#FFFFFF] text-[#181715] shadow-card"
-                            : "text-[#857F77] hover:text-[#181715]"
+                            ? "bg-[#FFFFFF] text-[#181715]"
+                            : "text-[#68635C] hover:text-[#181715]"
                         }`}
                       >
                         <List className="h-3.5 w-3.5" />
@@ -683,10 +684,10 @@ export function OverviewScreen({
                         onClick={() => setViewMode("grid")}
                         aria-label="Grid view"
                         aria-pressed={viewMode === "grid"}
-                        className={`flex min-h-[34px] min-w-[34px] sm:min-h-[28px] sm:min-w-[28px] items-center justify-center rounded-[5px] ${
+                        className={`flex min-h-[40px] min-w-[40px] sm:min-h-[30px] sm:min-w-[30px] items-center justify-center rounded-[5px] ${
                           viewMode === "grid"
-                            ? "bg-[#FFFFFF] text-[#181715] shadow-card"
-                            : "text-[#857F77] hover:text-[#181715]"
+                            ? "bg-[#FFFFFF] text-[#181715]"
+                            : "text-[#68635C] hover:text-[#181715]"
                         }`}
                       >
                         <LayoutGrid className="h-3.5 w-3.5" />
@@ -698,12 +699,15 @@ export function OverviewScreen({
             </div>
 
             {filteredProjects.length === 0 ? (
-              <div className="px-6 py-8 text-center text-xs text-[#857F77]">
+              <div className="px-6 py-8 text-center text-xs text-[#68635C]">
                 No projects match your active search or source filter.
               </div>
             ) : viewMode === "list" ? (
-              <div className="max-h-[400px] divide-y divide-[#EFECE7] overflow-y-auto">
-                {filteredProjects.map((proj) => {
+              <div className="divide-y divide-[#EFECE7]">
+                {(showAllProjects || projectSearch.trim() || sourceFilter !== "all"
+                  ? filteredProjects
+                  : filteredProjects.slice(0, 10)
+                ).map((proj) => {
                   const isSelected = activeProject?.id === proj.id;
                   const isRenaming = renamingId === proj.id;
                   return (
@@ -753,7 +757,7 @@ export function OverviewScreen({
                               <button
                                 type="button"
                                 onClick={() => onSelectProject(proj)}
-                                className="truncate text-left text-[13px] font-semibold text-[#181715] hover:text-[#B84A24]"
+                                className="inline-flex min-h-[40px] sm:min-h-0 items-center truncate text-left text-[13px] font-semibold text-[#181715] hover:text-[#B84A24]"
                               >
                                 {proj.name}
                               </button>
@@ -764,7 +768,7 @@ export function OverviewScreen({
                                 </span>
                               )}
                             </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#857F77]">
+                            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#68635C]">
                               <span className="font-mono uppercase">{proj.source_type}</span>
                               <span>{new Date(proj.created_at).toLocaleString()}</span>
                               {proj.status === "analyzed" && (
@@ -823,9 +827,12 @@ export function OverviewScreen({
                 })}
               </div>
             ) : (
-              <div className="max-h-[460px] overflow-y-auto p-4">
+              <div className="p-4">
                 <ResponsiveGrid cols={3}>
-                  {filteredProjects.map((proj) => {
+                  {(showAllProjects || projectSearch.trim() || sourceFilter !== "all"
+                    ? filteredProjects
+                    : filteredProjects.slice(0, 12)
+                  ).map((proj) => {
                     const isSelected = activeProject?.id === proj.id;
                     return (
                       <article
@@ -843,7 +850,7 @@ export function OverviewScreen({
                               <button
                                 type="button"
                                 onClick={() => onSelectProject(proj)}
-                                className="truncate text-left text-[13px] font-semibold text-[#181715] hover:text-[#B84A24]"
+                                className="inline-flex min-h-[40px] sm:min-h-0 items-center truncate text-left text-[13px] font-semibold text-[#181715] hover:text-[#B84A24]"
                               >
                                 {proj.name}
                               </button>
@@ -851,7 +858,7 @@ export function OverviewScreen({
                             <StatusPill status={proj.status} />
                           </div>
                           <div className="mt-2 space-y-1 text-[11px] text-[#5C5852]">
-                            <div className="font-mono text-[#857F77]">
+                            <div className="font-mono text-[#68635C]">
                               {new Date(proj.created_at).toLocaleDateString()} · {proj.source_type}
                             </div>
                             <div className="font-mono">
@@ -909,6 +916,26 @@ export function OverviewScreen({
                 </ResponsiveGrid>
               </div>
             )}
+            {filteredProjects.length > (viewMode === "list" ? 10 : 12) &&
+              !projectSearch.trim() &&
+              sourceFilter === "all" && (
+                <div className="flex items-center justify-between border-t border-[#EFECE7] px-4 py-2.5 text-xs">
+                  <span className="text-[#68635C]">
+                    Showing{" "}
+                    {showAllProjects
+                      ? filteredProjects.length
+                      : Math.min(filteredProjects.length, viewMode === "list" ? 10 : 12)}{" "}
+                    of {filteredProjects.length} projects
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowAllProjects((v) => !v)}
+                    className="inline-flex min-h-[40px] sm:min-h-[30px] items-center rounded-[5px] px-2.5 py-1 font-medium text-[#B84A24] hover:bg-[#FDF3EF]"
+                  >
+                    {showAllProjects ? "Show fewer" : `Show all ${filteredProjects.length} projects`}
+                  </button>
+                </div>
+              )}
           </SectionCard>
         )}
       </PageContainer>

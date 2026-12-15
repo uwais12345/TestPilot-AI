@@ -146,7 +146,7 @@ export function TopBar({
             </span>
           </div>
 
-          <span className="hidden text-[#D6D1C9] sm:inline" aria-hidden="true">
+          <span className="hidden text-[#78726A] sm:inline" aria-hidden="true">
             /
           </span>
 
@@ -157,7 +157,7 @@ export function TopBar({
               onClick={() => setSwitcherOpen((v) => !v)}
               aria-expanded={switcherOpen}
               aria-label="Switch active project"
-              className="flex min-h-[34px] w-full max-w-full sm:max-w-[230px] items-center gap-1.5 rounded-[6px] border border-transparent px-1.5 sm:px-2 py-1 text-left text-[12.5px] sm:text-[13px] font-medium text-[#181715] transition-colors hover:border-[#E6E2DC] hover:bg-[#FAF9F7]"
+              className="flex min-h-[40px] sm:min-h-[36px] w-full max-w-full sm:max-w-[230px] items-center gap-1.5 rounded-[6px] border border-transparent px-1.5 sm:px-2 py-1 text-left text-[12.5px] sm:text-[13px] font-medium text-[#181715] transition-colors hover:border-[#E6E2DC] hover:bg-[#FAF9F7]"
             >
               {activeProject ? (
                 <>
@@ -167,27 +167,27 @@ export function TopBar({
               ) : (
                 <span className="truncate text-[#5C5852]">Select project</span>
               )}
-              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#857F77]" />
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#68635C]" />
             </button>
 
             {switcherOpen && (
               <div className="absolute left-0 top-full z-50 mt-1.5 w-72 max-w-[calc(100vw-24px)] rounded-[8px] border border-[#E6E2DC] bg-[#FFFFFF] shadow-popover">
                 <div className="border-b border-[#EFECE7] p-2">
                   <div className="relative">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#857F77]" />
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#68635C]" />
                     <input
                       type="search"
                       value={projectFilter}
                       onChange={(e) => setProjectFilter(e.target.value)}
                       placeholder="Find project..."
                       autoFocus
-                      className="h-8 w-full rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] pl-8 pr-2.5 text-xs text-[#181715] placeholder:text-[#857F77] focus:border-[#B84A24] focus:outline-none"
+                      className="h-8 w-full rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] pl-8 pr-2.5 text-xs text-[#181715] placeholder:text-[#68635C] focus:border-[#B84A24] focus:outline-none"
                     />
                   </div>
                 </div>
                 <div className="max-h-60 overflow-y-auto p-1">
                   {filteredProjects.length === 0 ? (
-                    <div className="px-3 py-4 text-center text-xs text-[#857F77]">
+                    <div className="px-3 py-4 text-center text-xs text-[#68635C]">
                       No matching projects
                     </div>
                   ) : (
@@ -212,7 +212,7 @@ export function TopBar({
                             <SourceBadge type={p.source_type} />
                             <span className="truncate">{p.name}</span>
                           </div>
-                          <span className="shrink-0 font-mono text-[10.5px] text-[#857F77]">
+                          <span className="shrink-0 font-mono text-[10.5px] text-[#68635C]">
                             {p.status === "analyzed" ? `${p.static_findings_count ?? 0} static` : p.status}
                           </span>
                         </button>
@@ -237,7 +237,7 @@ export function TopBar({
             )}
           </div>
 
-          <span className="hidden text-[#D6D1C9] lg:inline" aria-hidden="true">
+          <span className="hidden text-[#78726A] lg:inline" aria-hidden="true">
             /
           </span>
           <span className="hidden text-[13px] text-[#5C5852] lg:inline">
@@ -254,23 +254,23 @@ export function TopBar({
             </span>
           )}
 
-          <button
-            type="button"
-            onClick={onOpenImportModal}
-            disabled={isImporting}
-            className="hidden sm:inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF] px-3 py-1.5 text-[12.5px] font-medium text-[#181715] transition-colors hover:bg-[#FAF9F7] disabled:opacity-50"
-          >
-            <Plus className="h-3.5 w-3.5 text-[#5C5852]" />
-            Import
-          </button>
-
           {activeProject ? (
             <>
               <button
                 type="button"
+                onClick={onOpenImportModal}
+                disabled={isImporting}
+                className="hidden sm:inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF] px-3 py-1.5 text-[12.5px] font-medium text-[#181715] transition-colors hover:bg-[#FAF9F7] disabled:opacity-50"
+              >
+                <Plus className="h-3.5 w-3.5 text-[#5C5852]" />
+                Import
+              </button>
+
+              <button
+                type="button"
                 onClick={onRunCompleteAnalysis}
                 disabled={anyBusy}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-3 sm:px-3.5 py-1.5 text-[12.5px] font-medium text-white transition-colors hover:bg-[#9C3C1B] disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-[40px] sm:min-h-[36px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-3 sm:px-3.5 py-1.5 text-[12.5px] font-medium text-white transition-colors hover:bg-[#9C3C1B] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {anyBusy ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -287,7 +287,7 @@ export function TopBar({
                   onClick={() => setActionsMenuOpen((v) => !v)}
                   aria-label="Run individual analysis engines"
                   aria-expanded={actionsMenuOpen}
-                  className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF] text-[#5C5852] transition-colors hover:bg-[#FAF9F7] hover:text-[#181715]"
+                  className="flex min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] items-center justify-center rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF] text-[#5C5852] transition-colors hover:bg-[#FAF9F7] hover:text-[#181715]"
                 >
                   <MoreHorizontal className="h-4 w-4" />
                 </button>
@@ -338,7 +338,7 @@ export function TopBar({
               type="button"
               onClick={onOpenImportModal}
               disabled={isImporting}
-              className="inline-flex min-h-[38px] sm:min-h-[34px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#9C3C1B] disabled:opacity-50"
+              className="inline-flex min-h-[40px] sm:min-h-[36px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#9C3C1B] disabled:opacity-50"
             >
               <Plus className="h-3.5 w-3.5" />
               Import Project

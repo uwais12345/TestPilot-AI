@@ -270,6 +270,7 @@ export function App() {
   return (
     <>
       <AppShell
+        ideMode={activeSection === "workspace" && Boolean(activeProject)}
         topBar={
           <TopBar
             activeSection={activeSection}
@@ -795,7 +796,7 @@ export function App() {
                     flush
                   >
                     {(aiAnalysis?.findings ?? []).length === 0 ? (
-                      <div className="px-4 py-6 text-xs text-[#857F77]">
+                      <div className="px-4 py-6 text-xs text-[#68635C]">
                         No AI findings recorded yet. Run AI Analysis to inspect semantic reasoning.
                       </div>
                     ) : (
@@ -840,7 +841,7 @@ export function App() {
                     flush
                   >
                     {findings.length === 0 ? (
-                      <div className="px-4 py-6 text-xs text-[#857F77]">
+                      <div className="px-4 py-6 text-xs text-[#68635C]">
                         No static findings recorded yet.
                       </div>
                     ) : (
@@ -938,7 +939,7 @@ export function App() {
                                   {dep.category}
                                 </td>
                                 <td className="px-4 py-2 font-mono text-[#5C5852]">{dep.source}</td>
-                                <td className="px-4 py-2 font-mono text-[#857F77]">
+                                <td className="px-4 py-2 font-mono text-[#68635C]">
                                   {dep.spec ?? "—"}
                                 </td>
                               </tr>

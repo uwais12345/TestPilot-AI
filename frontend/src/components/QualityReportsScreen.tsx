@@ -24,7 +24,7 @@ const SEVERITY_BAR_BG: Record<SeverityLevel, string> = {
   High: "bg-[#B54708]",
   Medium: "bg-[#D97706]",
   Low: "bg-[#1D4ED8]",
-  Info: "bg-[#857F77]",
+  Info: "bg-[#68635C]",
 };
 
 export function QualityReportsScreen({
@@ -162,7 +162,7 @@ export function QualityReportsScreen({
                 className="border-y border-[#EAE6DF] py-3.5"
               >
                 <div className="min-w-0">
-                  <span className="text-[10.5px] uppercase tracking-wider text-[#857F77]">
+                  <span className="text-[10.5px] uppercase tracking-wider text-[#68635C]">
                     Project
                   </span>
                   <div className="mt-0.5 truncate font-semibold text-[#181715]">
@@ -170,7 +170,7 @@ export function QualityReportsScreen({
                   </div>
                 </div>
                 <div className="min-w-0">
-                  <span className="text-[10.5px] uppercase tracking-wider text-[#857F77]">
+                  <span className="text-[10.5px] uppercase tracking-wider text-[#68635C]">
                     Source
                   </span>
                   <div className="mt-0.5 font-mono text-[#181715]">
@@ -181,7 +181,7 @@ export function QualityReportsScreen({
                   </div>
                 </div>
                 <div>
-                  <span className="text-[10.5px] uppercase tracking-wider text-[#857F77]">
+                  <span className="text-[10.5px] uppercase tracking-wider text-[#68635C]">
                     Code Size
                   </span>
                   <div className="mt-0.5 font-mono font-semibold text-[#181715]">
@@ -191,7 +191,7 @@ export function QualityReportsScreen({
                   </div>
                 </div>
                 <div>
-                  <span className="text-[10.5px] uppercase tracking-wider text-[#857F77]">
+                  <span className="text-[10.5px] uppercase tracking-wider text-[#68635C]">
                     Dependencies
                   </span>
                   <div className="mt-0.5 font-mono font-semibold text-[#181715]">
@@ -200,7 +200,7 @@ export function QualityReportsScreen({
                 </div>
               </ResponsiveGrid>
 
-              <p className="text-[11px] text-[#857F77]">{qualityReport.finding_overlap_note}</p>
+              <p className="text-[11px] text-[#68635C]">{qualityReport.finding_overlap_note}</p>
             </section>
 
             {/* Static vs AI Findings with Compact Real Severity Bar */}
@@ -263,7 +263,7 @@ export function QualityReportsScreen({
                       {qualityReport.ai_analysis.model_used ?? "Not executed"}
                     </code>
                   </div>
-                  <div className="font-mono text-[11px] text-[#857F77]">
+                  <div className="font-mono text-[11px] text-[#68635C]">
                     Logic/Edge/Val: {qualityReport.ai_analysis.logical_defects_count} · Security:{" "}
                     {qualityReport.ai_analysis.security_weaknesses_count} · Tokens:{" "}
                     {qualityReport.ai_analysis.prompt_tokens +
@@ -284,7 +284,7 @@ export function QualityReportsScreen({
               </h2>
               <ResponsiveGrid cols={4} className="border-b border-[#EAE6DF] pb-4">
                 <div className="py-1">
-                  <div className="text-[10.5px] uppercase tracking-wider text-[#857F77]">
+                  <div className="text-[10.5px] uppercase tracking-wider text-[#68635C]">
                     Executed Tests
                   </div>
                   <div className="mt-1 font-mono font-semibold text-[#181715]">
@@ -292,12 +292,12 @@ export function QualityReportsScreen({
                       ? `${qualityReport.automated_testing.passed}/${qualityReport.automated_testing.executed_total} passed`
                       : "Not executed"}
                   </div>
-                  <div className="text-[10.5px] text-[#857F77]">
+                  <div className="text-[10.5px] text-[#68635C]">
                     {qualityReport.automated_testing.ai_generated_suites_count} AI suites
                   </div>
                 </div>
                 <div className="py-1">
-                  <div className="text-[10.5px] uppercase tracking-wider text-[#857F77]">
+                  <div className="text-[10.5px] uppercase tracking-wider text-[#68635C]">
                     Measured Coverage
                   </div>
                   <div className="mt-1 font-mono font-semibold text-[#B84A24]">
@@ -308,7 +308,7 @@ export function QualityReportsScreen({
                   </div>
                 </div>
                 <div className="py-1">
-                  <div className="text-[10.5px] uppercase tracking-wider text-[#857F77]">
+                  <div className="text-[10.5px] uppercase tracking-wider text-[#68635C]">
                     Fix Status
                   </div>
                   <div className="mt-1 font-semibold text-[#181715]">
@@ -322,7 +322,7 @@ export function QualityReportsScreen({
                   )}
                 </div>
                 <div className="py-1">
-                  <div className="text-[10.5px] uppercase tracking-wider text-[#857F77]">
+                  <div className="text-[10.5px] uppercase tracking-wider text-[#68635C]">
                     Source Integrity
                   </div>
                   <div className="mt-1 flex items-center gap-1 font-medium text-[#15803D]">
@@ -341,7 +341,7 @@ export function QualityReportsScreen({
                 qualityReport.fix_verification.corrected_passed !== null &&
                 qualityReport.fix_verification.corrected_failed !== null && (
                   <div className="space-y-2.5 pt-1">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#857F77]">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#68635C]">
                       Before vs. After Sandbox Test Comparison
                     </div>
                     {[
@@ -398,7 +398,7 @@ export function QualityReportsScreen({
                       <li key={i}>{c}</li>
                     ))
                   ) : (
-                    <li className="text-[#857F77]">None recorded yet.</li>
+                    <li className="text-[#68635C]">None recorded yet.</li>
                   )}
                 </ul>
                 <h3 className="mt-4 font-semibold text-[#181715]">Remaining Open Failures</h3>
@@ -410,7 +410,7 @@ export function QualityReportsScreen({
                       </li>
                     ))
                   ) : (
-                    <li className="text-[#857F77]">None recorded.</li>
+                    <li className="text-[#68635C]">None recorded.</li>
                   )}
                 </ul>
               </div>
@@ -423,7 +423,7 @@ export function QualityReportsScreen({
                   ))}
                 </ul>
                 <h3 className="mt-4 font-semibold text-[#181715]">Known Limitations</h3>
-                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[#857F77]">
+                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[#68635C]">
                   {qualityReport.final_conclusion.known_limitations.map((lim, i) => (
                     <li key={i}>{lim}</li>
                   ))}

@@ -299,7 +299,7 @@ export function TestRunnerScreen({
                 </span>
               )}
               {activeTestRun.skipped > 0 && (
-                <span className="inline-flex items-center gap-1.5 text-[#857F77]">
+                <span className="inline-flex items-center gap-1.5 text-[#68635C]">
                   <span className="h-2 w-2 rounded-full bg-[#D6D1C9]" />
                   Skipped: {activeTestRun.skipped}
                 </span>
@@ -470,7 +470,7 @@ export function TestRunnerScreen({
                         key={st}
                         type="button"
                         onClick={() => setStatusFilter(st)}
-                        className={`min-h-[36px] sm:min-h-[32px] rounded-[5px] border px-2.5 py-1 capitalize font-medium ${
+                        className={`min-h-[40px] sm:min-h-[32px] rounded-[5px] border px-2.5 py-1 capitalize font-medium ${
                           statusFilter === st
                             ? "border-[#B84A24] bg-[#B84A24] text-white"
                             : "border-[#E6E2DC] bg-[#FAF9F7] text-[#5C5852] hover:text-[#181715]"
@@ -485,7 +485,7 @@ export function TestRunnerScreen({
 
               <SectionCard flush>
                 {filteredResults.length === 0 ? (
-                  <div className="p-8 text-center text-xs text-[#857F77]">
+                  <div className="p-8 text-center text-xs text-[#68635C]">
                     No test results match your active search or status filter.
                   </div>
                 ) : (
@@ -503,20 +503,20 @@ export function TestRunnerScreen({
                               onClick={() =>
                                 (res.failure_message || res.traceback) && toggleTrace(res.id)
                               }
-                              className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                              className="flex min-h-[40px] sm:min-h-0 min-w-0 flex-1 items-center gap-2 text-left"
                             >
                               {res.status === "passed" ? (
                                 <CheckCircle2 className="h-4 w-4 shrink-0 text-[#15803D]" />
                               ) : isFailed ? (
                                 <XCircle className="h-4 w-4 shrink-0 text-[#B42318]" />
                               ) : (
-                                <SkipForward className="h-4 w-4 shrink-0 text-[#857F77]" />
+                                <SkipForward className="h-4 w-4 shrink-0 text-[#68635C]" />
                               )}
                               <div className="min-w-0">
                                 <div className="truncate font-mono font-medium text-[#181715]">
                                   {res.test_name}
                                 </div>
-                                <div className="truncate font-mono text-[11px] text-[#857F77]">
+                                <div className="truncate font-mono text-[11px] text-[#68635C]">
                                   {res.file_path}
                                 </div>
                               </div>
@@ -532,7 +532,7 @@ export function TestRunnerScreen({
                               >
                                 {isAiGen ? "AI Generated" : "Developer"}
                               </span>
-                              <span className="font-mono text-[11px] text-[#857F77]">
+                              <span className="font-mono text-[11px] text-[#68635C]">
                                 {res.duration_ms}ms
                               </span>
                               {(res.failure_message || res.traceback) && (
@@ -540,7 +540,7 @@ export function TestRunnerScreen({
                                   type="button"
                                   onClick={() => toggleTrace(res.id)}
                                   aria-label={expanded ? "Hide failure details" : "Show failure details"}
-                                  className="flex min-h-[34px] min-w-[34px] sm:min-h-[28px] sm:min-w-[28px] items-center justify-center rounded border border-[#E6E2DC] text-[#5C5852] hover:bg-[#FAF9F7]"
+                                  className="flex min-h-[40px] min-w-[40px] sm:min-h-[28px] sm:min-w-[28px] items-center justify-center rounded border border-[#E6E2DC] text-[#5C5852] hover:bg-[#FAF9F7]"
                                 >
                                   {expanded ? (
                                     <ChevronDown className="h-3.5 w-3.5" />
@@ -688,7 +688,7 @@ export function TestRunnerScreen({
                             </span>
                           </div>
                         </td>
-                        <td className="px-4 py-2.5 font-mono text-[11px] text-[#857F77]">
+                        <td className="px-4 py-2.5 font-mono text-[11px] text-[#68635C]">
                           {cf.missing_lines.length > 0 ? cf.missing_lines.join(", ") : "—"}
                         </td>
                       </tr>
@@ -759,7 +759,7 @@ export function TestRunnerScreen({
                       <div className="font-mono font-semibold text-[#181715]">
                         {activeSuite.test_file_name}
                       </div>
-                      <div className="text-[11px] text-[#857F77]">
+                      <div className="text-[11px] text-[#68635C]">
                         Target: {activeSuite.target_file} · Model: {activeSuite.model_used}
                       </div>
                     </div>

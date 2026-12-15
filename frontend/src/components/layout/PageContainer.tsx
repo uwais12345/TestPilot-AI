@@ -4,28 +4,22 @@ import { TOKENS } from "../../design-system/tokens";
 interface PageContainerProps {
   header?: ReactNode;
   notices?: ReactNode;
-  /**
-   * When true, locks the main body to the remaining viewport height without outer scrolling
-   * (used by master-detail views like AI Analysis split workbench while keeping identical max-width alignment).
-   */
-  fullHeight?: boolean;
   children: ReactNode;
 }
 
 /**
  * Unified outer page container enforcing consistent header bands, padding,
- * horizontal alignment (`max-w-6xl`), and vertical section rhythm across standard modules.
+ * horizontal alignment (`max-w-6xl`), and natural document height inside the primary scroller.
  */
 export function PageContainer({
   header,
   notices,
-  fullHeight = false,
   children,
 }: PageContainerProps) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#FAF9F7] print:overflow-visible print:bg-white">
+    <div className="bg-[#FAF9F7] pb-8 print:bg-white print:pb-0">
       {header && (
-        <div className="no-print shrink-0">
+        <div className="no-print">
           <div className={`${TOKENS.layout.container} ${TOKENS.layout.pagePadX} ${TOKENS.layout.headerPadY}`}>
             <div className="border-b border-[#EAE6DF] pb-4">{header}</div>
           </div>
@@ -33,28 +27,16 @@ export function PageContainer({
       )}
 
       {notices && (
-        <div className="no-print shrink-0 pt-2 empty:hidden">
+        <div className="no-print pt-2 empty:hidden">
           <div className={`${TOKENS.layout.container} ${TOKENS.layout.pagePadX} space-y-2`}>
             {notices}
           </div>
         </div>
       )}
 
-      {fullHeight ? (
-        <div className={`min-h-0 flex-1 flex flex-col overflow-hidden ${TOKENS.layout.pagePadX} py-4`}>
-          <div className={`${TOKENS.layout.container} flex min-h-0 flex-1 flex-col gap-4`}>
-            {children}
-          </div>
-        </div>
-      ) : (
-        <div
-          className={`min-h-0 flex-1 overflow-y-auto ${TOKENS.layout.pagePadX} py-5 print:overflow-visible print:p-0`}
-        >
-          <div className={`${TOKENS.layout.container} ${TOKENS.layout.sectionGap}`}>
-            {children}
-          </div>
-        </div>
-      )}
+      <div className={`${TOKENS.layout.container} ${TOKENS.layout.pagePadX} py-5 print:p-0`}>
+        <div className={TOKENS.layout.sectionGap}>{children}</div>
+      </div>
     </div>
   );
 }

@@ -106,7 +106,7 @@ export function FixVerificationScreen({
               : "text-[#181715]";
         return (
           <div key={i} className={`flex whitespace-pre px-3 ${cls}`}>
-            <span className="w-8 shrink-0 select-none pr-3 text-right text-[#857F77]">
+            <span className="w-8 shrink-0 select-none pr-3 text-right text-[#68635C]">
               {i + 1}
             </span>
             <span className="min-w-0 flex-1">{line || " "}</span>
@@ -221,7 +221,7 @@ export function FixVerificationScreen({
             {/* Informative Proposal Tabs: Defect Title, Severity, File & Line */}
             <div className="border-b border-[#EAE6DF] px-4 py-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#857F77]">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#68635C]">
                   Proposed Patches ({proposals.length})
                 </span>
                 <span
@@ -276,13 +276,13 @@ export function FixVerificationScreen({
 
             <ResponsiveGrid cols={2} divided className="border-b border-[#EFECE7] text-xs">
               <div className="p-4">
-                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#68635C]">
                   Root Cause
                 </div>
                 <p className="mt-1 leading-relaxed text-[#181715]">{activeProposal.root_cause}</p>
               </div>
               <div className="p-4">
-                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#68635C]">
                   Correction Strategy
                 </div>
                 <p className="mt-1 leading-relaxed text-[#181715]">
@@ -445,7 +445,7 @@ export function FixVerificationScreen({
 
           <ResponsiveGrid cols={3} divided className="text-xs">
             <div className="p-4">
-              <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+              <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#68635C]">
                 Baseline Suite
               </div>
               <div className="mt-1 font-mono text-sm font-semibold text-[#181715]">
@@ -477,7 +477,7 @@ export function FixVerificationScreen({
             </div>
 
             <div className="p-4">
-              <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
+              <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#68635C]">
                 Regression Check
               </div>
               <div className="mt-1 flex items-center gap-1.5 font-medium text-[#15803D]">
