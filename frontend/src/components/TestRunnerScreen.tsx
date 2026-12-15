@@ -269,77 +269,72 @@ export function TestRunnerScreen({
       }
       notices={notices}
     >
-      {/* Run Outcome Distribution (replaces redundant metric strip; project totals live in top bar) */}
+      {/* Lightweight Execution Outcome Distribution integrated seamlessly into page flow */}
       {activeTestRun && distWidths ? (
-        <SectionCard
-          footer={
-            <div className="flex items-start gap-2 text-[11px] text-[#5C5852]">
-              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B84A24]" />
-              <span>
-                <strong>Coverage vs. Correctness:</strong> Line coverage reports which source lines ran during testing; high coverage does not guarantee assertions verify intended behavior or cover edge-case bugs.
+        <div className="space-y-2.5 border-b border-[#EAE6DF] pb-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-[13px] font-semibold text-[#181715]">
+                Execution Outcome Distribution ({activeTestRun.total_tests} tests)
+              </span>
+              <span className="text-[12px] text-[#5C5852] tabular-nums">
+                {passRate !== null ? `${passRate}% pass rate` : "No tests"} ·{" "}
+                {(activeTestRun.duration_ms / 1000).toFixed(2)}s · exit{" "}
+                {activeTestRun.exit_code ?? "?"}
               </span>
             </div>
-          }
-        >
-          <div className="space-y-2 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-[#181715]">
-                  Execution Outcome Distribution ({activeTestRun.total_tests} tests)
+            <div className="flex flex-wrap items-center gap-3.5 text-[12px] tabular-nums">
+              <span className="inline-flex items-center gap-1.5 text-[#15803D]">
+                <span className="h-2 w-2 rounded-full bg-[#15803D]" />
+                Passed: {activeTestRun.passed}
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[#B42318]">
+                <span className="h-2 w-2 rounded-full bg-[#B42318]" />
+                Failed: {activeTestRun.failed}
+              </span>
+              {activeTestRun.errors > 0 && (
+                <span className="inline-flex items-center gap-1.5 text-[#B54708]">
+                  <span className="h-2 w-2 rounded-full bg-[#B54708]" />
+                  Errors: {activeTestRun.errors}
                 </span>
-                <span className="text-[11px] text-[#5C5852]">
-                  {passRate !== null ? `${passRate}% pass` : "No tests"} ·{" "}
-                  {(activeTestRun.duration_ms / 1000).toFixed(2)}s · exit{" "}
-                  {activeTestRun.exit_code ?? "?"}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-3 text-[11px] tabular-nums">
-                <span className="inline-flex items-center gap-1.5 text-[#15803D]">
-                  <span className="h-2 w-2 rounded-full bg-[#15803D]" />
-                  Passed: {activeTestRun.passed}
-                </span>
-                <span className="inline-flex items-center gap-1.5 text-[#B42318]">
-                  <span className="h-2 w-2 rounded-full bg-[#B42318]" />
-                  Failed: {activeTestRun.failed}
-                </span>
-                {activeTestRun.errors > 0 && (
-                  <span className="inline-flex items-center gap-1.5 text-[#B54708]">
-                    <span className="h-2 w-2 rounded-full bg-[#B54708]" />
-                    Errors: {activeTestRun.errors}
-                  </span>
-                )}
-                {activeTestRun.skipped > 0 && (
-                  <span className="inline-flex items-center gap-1.5 text-[#857F77]">
-                    <span className="h-2 w-2 rounded-full bg-[#D6D1C9]" />
-                    Skipped: {activeTestRun.skipped}
-                  </span>
-                )}
-              </div>
-            </div>
-            <div
-              className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#EFECE7]"
-              aria-label="Test outcome distribution bar"
-            >
-              {distWidths.passed > 0 && (
-                <div className="h-full bg-[#15803D]" style={{ width: `${distWidths.passed}%` }} />
               )}
-              {distWidths.failed > 0 && (
-                <div className="h-full bg-[#B42318]" style={{ width: `${distWidths.failed}%` }} />
-              )}
-              {distWidths.errors > 0 && (
-                <div className="h-full bg-[#B54708]" style={{ width: `${distWidths.errors}%` }} />
-              )}
-              {distWidths.skipped > 0 && (
-                <div className="h-full bg-[#C7C1B9]" style={{ width: `${distWidths.skipped}%` }} />
+              {activeTestRun.skipped > 0 && (
+                <span className="inline-flex items-center gap-1.5 text-[#857F77]">
+                  <span className="h-2 w-2 rounded-full bg-[#D6D1C9]" />
+                  Skipped: {activeTestRun.skipped}
+                </span>
               )}
             </div>
           </div>
-        </SectionCard>
+          <div
+            className="flex h-2 w-full overflow-hidden rounded-full bg-[#EFECE7]"
+            aria-label="Test outcome distribution bar"
+          >
+            {distWidths.passed > 0 && (
+              <div className="h-full bg-[#15803D]" style={{ width: `${distWidths.passed}%` }} />
+            )}
+            {distWidths.failed > 0 && (
+              <div className="h-full bg-[#B42318]" style={{ width: `${distWidths.failed}%` }} />
+            )}
+            {distWidths.errors > 0 && (
+              <div className="h-full bg-[#B54708]" style={{ width: `${distWidths.errors}%` }} />
+            )}
+            {distWidths.skipped > 0 && (
+              <div className="h-full bg-[#C7C1B9]" style={{ width: `${distWidths.skipped}%` }} />
+            )}
+          </div>
+          <div className="flex items-start gap-2 pt-0.5 text-[12px] text-[#5C5852]">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B84A24]" />
+            <span>
+              <strong className="font-medium text-[#181715]">Coverage vs. Correctness:</strong> Line coverage reports which source lines ran during testing; high coverage does not guarantee assertions verify intended behavior or cover edge-case bugs.
+            </span>
+          </div>
+        </div>
       ) : (
-        <div className="flex items-start gap-2 rounded-[8px] border border-[#E6E2DC] bg-[#FFFFFF] px-4 py-3 text-[11px] text-[#5C5852]">
+        <div className="flex items-start gap-2 border-b border-[#EAE6DF] pb-3.5 text-[12px] text-[#5C5852]">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B84A24]" />
           <span>
-            <strong>Coverage vs. Correctness:</strong> Line coverage reports which source lines ran during testing; high coverage does not guarantee assertions verify intended behavior or cover edge-case bugs.
+            <strong className="font-medium text-[#181715]">Coverage vs. Correctness:</strong> Line coverage reports which source lines ran during testing; high coverage does not guarantee assertions verify intended behavior or cover edge-case bugs.
           </span>
         </div>
       )}

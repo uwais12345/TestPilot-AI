@@ -324,13 +324,14 @@ export function OverviewScreen({
             <LoadingState variant="cards" />
           ) : (
             <SectionCard
+              variant="open"
               title={
-                <span className="text-xs font-medium text-[#5C5852]">
+                <span className="text-[13px] font-medium text-[#5C5852]">
                   Workflow status: <strong className="text-[#181715]">{stageSummaryText}</strong>
                 </span>
               }
               headerRight={
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
                   {[
                     { label: "Static", done: staticDone },
                     { label: "AI", done: aiDone },
@@ -340,10 +341,10 @@ export function OverviewScreen({
                   ].map((st) => (
                     <span
                       key={st.label}
-                      className={`inline-flex items-center gap-1 rounded-[5px] border px-2 py-0.5 font-medium ${
+                      className={`inline-flex items-center gap-1.5 rounded-[5px] px-2 py-0.5 font-medium ${
                         st.done
-                          ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
-                          : "border-[#E6E2DC] bg-[#FAF9F7] text-[#857F77]"
+                          ? "bg-[#F0FDF4] text-[#15803D]"
+                          : "bg-[#F4F2EE] text-[#857F77]"
                       }`}
                     >
                       <span
@@ -358,7 +359,7 @@ export function OverviewScreen({
                     <button
                       type="button"
                       onClick={stageAction.onClick}
-                      className="ml-1 inline-flex min-h-[30px] items-center gap-1 rounded-[5px] border border-[#E6E2DC] bg-[#FFFFFF] px-2.5 py-0.5 text-[11px] font-medium text-[#B84A24] hover:bg-[#FDF3EF]"
+                      className="ml-1 inline-flex min-h-[30px] items-center gap-1 rounded-[5px] px-2 py-0.5 text-[12px] font-medium text-[#B84A24] hover:bg-[#FDF3EF]"
                     >
                       {stageAction.label}
                       <ArrowRight className="h-3 w-3" />
@@ -366,13 +367,12 @@ export function OverviewScreen({
                   )}
                 </div>
               }
-              flush
             >
-              <div className="px-4 py-2.5">
+              <div>
                 <button
                   type="button"
                   onClick={() => setActivityOpen((v) => !v)}
-                  className="flex min-h-[36px] items-center gap-1.5 text-[11.5px] font-medium text-[#5C5852] hover:text-[#181715]"
+                  className="flex min-h-[32px] items-center gap-1.5 text-[12px] font-medium text-[#5C5852] hover:text-[#181715]"
                 >
                   {activityOpen ? (
                     <ChevronDown className="h-3.5 w-3.5" />
@@ -382,7 +382,7 @@ export function OverviewScreen({
                   Recent Project Checkpoints
                 </button>
                 {activityOpen && (
-                  <div className="mt-2 grid grid-cols-1 gap-2 border-t border-[#EFECE7] pt-2.5 pb-1 text-[11.5px] text-[#5C5852] sm:grid-cols-3">
+                  <div className="mt-2 grid grid-cols-1 gap-2 pt-2 text-[12px] text-[#5C5852] sm:grid-cols-3">
                     <div>
                       <span className="font-medium text-[#181715]">Static Engine:</span>{" "}
                       {staticDone
@@ -409,6 +409,7 @@ export function OverviewScreen({
 
         {/* Integrated Source Onboarding Section */}
         <SectionCard
+          variant="open"
           title="New Analysis Session"
           description="Imported repositories and archives stay read-only inside isolated workspaces."
           headerRight={
@@ -416,7 +417,7 @@ export function OverviewScreen({
               <button
                 type="button"
                 onClick={() => setOnboardExpanded((v) => !v)}
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-[6px] border border-[#E6E2DC] px-2.5 py-1 text-[11.5px] font-medium text-[#5C5852] hover:bg-[#FAF9F7] hover:text-[#181715]"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF] px-3 py-1 text-[12px] font-medium text-[#5C5852] hover:text-[#181715]"
               >
                 {onboardExpanded ? "Hide import options" : "Import repository / ZIP"}
                 {onboardExpanded ? (
@@ -427,11 +428,10 @@ export function OverviewScreen({
               </button>
             ) : undefined
           }
-          flush={!(onboardExpanded || projects.length === 0)}
         >
           {(onboardExpanded || projects.length === 0) && (
             <div className="space-y-4">
-              <div className="inline-flex w-full sm:w-auto rounded-[7px] border border-[#E6E2DC] bg-[#F4F2EE] p-1 gap-1">
+              <div className="inline-flex w-full sm:w-auto rounded-[7px] bg-[#EFECE7] p-1 gap-1">
                 {(
                   [
                     { id: "github", label: "GitHub Repository", icon: FolderGit2 },
@@ -449,9 +449,9 @@ export function OverviewScreen({
                         setOnboardTab(t.id);
                         setOnboardError(null);
                       }}
-                      className={`flex flex-1 sm:flex-initial min-h-[44px] sm:min-h-[36px] items-center justify-center gap-1.5 rounded-[5px] px-3 py-1.5 text-xs font-medium transition-colors ${
+                      className={`flex flex-1 sm:flex-initial min-h-[44px] sm:min-h-[34px] items-center justify-center gap-1.5 rounded-[5px] px-3 py-1.5 text-xs font-medium transition-colors ${
                         active
-                          ? "bg-[#FFFFFF] text-[#181715] shadow-card"
+                          ? "bg-[#FFFFFF] text-[#181715]"
                           : "text-[#5C5852] hover:text-[#181715]"
                       }`}
                     >

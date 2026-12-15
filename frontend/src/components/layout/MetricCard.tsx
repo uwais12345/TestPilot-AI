@@ -32,16 +32,12 @@ export function MetricCard({
   const valueToneClass = isUnavailable && tone === "default" ? "text-[#857F77]" : VALUE_TONE[tone];
 
   const inner = (
-    <div className="flex h-full min-w-0 flex-col justify-between">
+    <div className="flex h-full min-w-0 flex-col justify-between gap-1.5">
       <div className={`truncate ${TOKENS.typography.overline}`}>{label}</div>
-      <div className="mt-1.5 min-w-0">
-        <div
-          className={`font-sans text-[19px] leading-6 font-semibold tracking-tight tabular-nums ${valueToneClass}`}
-        >
-          {value}
-        </div>
+      <div className="min-w-0">
+        <div className={`${TOKENS.typography.metricValue} ${valueToneClass}`}>{value}</div>
         {supporting && (
-          <div className="mt-1 truncate font-sans text-[11px] leading-4 font-normal text-[#5C5852]">
+          <div className="mt-1.5 truncate font-sans text-[12px] leading-4 font-normal text-[#5C5852]">
             {supporting}
           </div>
         )}

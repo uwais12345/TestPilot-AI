@@ -13,16 +13,14 @@ import {
   Sparkles,
   Wrench,
 } from "lucide-react";
-import type { AIStatusResponse, Project, RunnerStatusResponse } from "../types/api";
+import type { Project } from "../types/api";
+import { BrandLogo } from "./BrandLogo";
 import type { NavSection } from "./Sidebar";
 
 interface TopBarProps {
   activeSection: NavSection;
   projects: Project[];
   activeProject: Project | null;
-  backendStatus: "checking" | "connected" | "unavailable";
-  aiStatus: AIStatusResponse | null;
-  runnerStatus: RunnerStatusResponse | null;
   isImporting: boolean;
   isAnalyzing: boolean;
   isAiAnalyzing: boolean;
@@ -59,9 +57,6 @@ export function TopBar({
   activeSection,
   projects,
   activeProject,
-  backendStatus,
-  aiStatus,
-  runnerStatus,
   isImporting,
   isAnalyzing,
   isAiAnalyzing,
@@ -124,10 +119,6 @@ export function TopBar({
                   ? "Verifying fix"
                   : null;
 
-  const aiReady = Boolean(aiStatus?.configured && aiStatus?.connected);
-  const dockerReady = Boolean(runnerStatus?.docker_available && runnerStatus?.image_ready);
-  const apiReady = backendStatus === "connected";
-
   const filteredProjects = projects.filter((p) => {
     const q = projectFilter.trim().toLowerCase();
     if (!q) return true;
@@ -135,10 +126,10 @@ export function TopBar({
   });
 
   return (
-    <header className="no-print relative z-30 shrink-0 border-b border-[#E6E2DC] bg-[#FFFFFF]">
-      <div className="flex h-[52px] items-center justify-between gap-2 px-3 sm:px-4">
-        {/* Left: Navigation Drawer + Wordmark + Breadcrumb Project Switcher */}
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5 overflow-hidden">
+    <header className="no-print relative z-30 shrink-0 border-b border-[#EAE6DF] bg-[#FFFFFF]">
+      <div className="flex h-14 items-center justify-between gap-2 px-3 sm:px-5">
+        {/* Left: Navigation Drawer + BrandLogo + Wordmark + Project Selector & Breadcrumb */}
+        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
           <button
             type="button"
             onClick={onToggleMobileNav}
@@ -148,9 +139,12 @@ export function TopBar({
             <Menu className="h-4.5 w-4.5" />
           </button>
 
-          <span className="shrink-0 text-[14px] sm:text-[15px] font-semibold tracking-tight text-[#181715]">
-            TestPilot<span className="ml-1 text-[#B84A24]">AI</span>
-          </span>
+          <div className="flex shrink-0 items-center gap-2">
+            <BrandLogo size={24} />
+            <span className="text-[15px] font-semibold tracking-tight text-[#181715]">
+              TestPilot <span className="text-[#B84A24]">AI</span>
+            </span>
+          </div>
 
           <span className="hidden text-[#D6D1C9] sm:inline" aria-hidden="true">
             /
@@ -251,39 +245,20 @@ export function TopBar({
           </span>
         </div>
 
-        {/* Right: Telemetry, Busy State, Secondary & Primary Actions */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        {/* Right: Busy State, Import, Run Pipeline, Individual Engines Overflow */}
+        <div className="flex shrink-0 items-center gap-2">
           {busyLabel && (
-            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#FEDF89] bg-[#FFFAEB] px-2.5 py-0.5 text-[11px] font-medium text-[#B54708]">
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-[6px] bg-[#FFFAEB] px-2.5 py-1 text-[11.5px] font-medium text-[#B54708]">
               <Loader2 className="h-3 w-3 animate-spin" />
               {busyLabel}
             </span>
           )}
 
-          {/* Compact System Health Readout */}
-          <div
-            className="hidden xl:flex items-center gap-2.5 rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] px-2.5 py-1 text-[11px] text-[#5C5852]"
-            title={`API: ${backendStatus} · Groq: ${aiReady ? "ready" : "unavailable"} · Docker: ${dockerReady ? "ready" : "unavailable"}`}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <span className={`h-1.5 w-1.5 rounded-full ${apiReady ? "bg-[#15803D]" : "bg-[#B42318]"}`} />
-              API
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className={`h-1.5 w-1.5 rounded-full ${aiReady ? "bg-[#15803D]" : "bg-[#B54708]"}`} />
-              Groq
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className={`h-1.5 w-1.5 rounded-full ${dockerReady ? "bg-[#15803D]" : "bg-[#B54708]"}`} />
-              Docker
-            </span>
-          </div>
-
           <button
             type="button"
             onClick={onOpenImportModal}
             disabled={isImporting}
-            className="hidden sm:inline-flex min-h-[34px] items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715] transition-colors hover:bg-[#FAF9F7] disabled:opacity-50"
+            className="hidden sm:inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF] px-3 py-1.5 text-[12.5px] font-medium text-[#181715] transition-colors hover:bg-[#FAF9F7] disabled:opacity-50"
           >
             <Plus className="h-3.5 w-3.5 text-[#5C5852]" />
             Import
@@ -295,7 +270,7 @@ export function TopBar({
                 type="button"
                 onClick={onRunCompleteAnalysis}
                 disabled={anyBusy}
-                className="inline-flex min-h-[38px] sm:min-h-[34px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-3 sm:px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#9C3C1B] disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-3 sm:px-3.5 py-1.5 text-[12.5px] font-medium text-white transition-colors hover:bg-[#9C3C1B] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {anyBusy ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -312,7 +287,7 @@ export function TopBar({
                   onClick={() => setActionsMenuOpen((v) => !v)}
                   aria-label="Run individual analysis engines"
                   aria-expanded={actionsMenuOpen}
-                  className="flex min-h-[38px] min-w-[36px] sm:min-h-[34px] sm:min-w-[34px] items-center justify-center rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] text-[#5C5852] transition-colors hover:bg-[#FAF9F7] hover:text-[#181715]"
+                  className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF] text-[#5C5852] transition-colors hover:bg-[#FAF9F7] hover:text-[#181715]"
                 >
                   <MoreHorizontal className="h-4 w-4" />
                 </button>

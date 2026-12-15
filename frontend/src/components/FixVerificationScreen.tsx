@@ -138,7 +138,7 @@ export function FixVerificationScreen({
                   onClick={() => setDiffMode("split")}
                   className={`rounded-[5px] px-3 py-1 font-medium transition-colors ${
                     diffMode === "split"
-                      ? "bg-[#FFFFFF] text-[#181715] shadow-card"
+                      ? "bg-[#FFFFFF] text-[#181715]"
                       : "text-[#5C5852] hover:text-[#181715]"
                   }`}
                 >
@@ -149,7 +149,7 @@ export function FixVerificationScreen({
                   onClick={() => setDiffMode("unified")}
                   className={`rounded-[5px] px-3 py-1 font-medium transition-colors ${
                     diffMode === "unified"
-                      ? "bg-[#FFFFFF] text-[#181715] shadow-card"
+                      ? "bg-[#FFFFFF] text-[#181715]"
                       : "text-[#5C5852] hover:text-[#181715]"
                   }`}
                 >
@@ -171,55 +171,55 @@ export function FixVerificationScreen({
     >
       {proposals.length > 0 && activeProposal ? (
         <>
-          {/* Verification Status Distinction Legend */}
-          <SectionCard flush>
-            <div className="grid grid-cols-2 divide-y divide-[#EFECE7] text-[11px] sm:grid-cols-4 sm:divide-y-0 sm:divide-x">
-              {[
-                {
-                  key: "Syntax Valid Only",
-                  label: "1. Syntax Valid",
-                  hint: "AST parses; runtime untested",
-                  active: verificationStage === "Syntax Valid Only",
-                },
-                {
-                  key: "Partially Verified",
-                  label: "2. Partially Verified",
-                  hint: "Target fixed; other tests fail",
-                  active: verificationStage === "Partially Verified",
-                },
-                {
-                  key: "Regression / Blocked",
-                  label: "3. Regression / Blocked",
-                  hint: "Breaks prior passing tests",
-                  active: verificationStage === "Regression / Blocked",
-                },
-                {
-                  key: "Full Suite Verified",
-                  label: "4. Full Verification",
-                  hint: "All suite checks pass",
-                  active: verificationStage === "Full Suite Verified",
-                },
-              ].map((st) => (
+          {/* Verification Status Distinction Legend (Open Stepper Band) */}
+          <div className="grid grid-cols-2 gap-x-6 gap-y-3 border-b border-[#EAE6DF] pb-4 text-[11.5px] sm:grid-cols-4">
+            {[
+              {
+                key: "Syntax Valid Only",
+                label: "1. Syntax Valid",
+                hint: "AST parses; runtime untested",
+                active: verificationStage === "Syntax Valid Only",
+              },
+              {
+                key: "Partially Verified",
+                label: "2. Partially Verified",
+                hint: "Target fixed; other tests fail",
+                active: verificationStage === "Partially Verified",
+              },
+              {
+                key: "Regression / Blocked",
+                label: "3. Regression / Blocked",
+                hint: "Breaks prior passing tests",
+                active: verificationStage === "Regression / Blocked",
+              },
+              {
+                key: "Full Suite Verified",
+                label: "4. Full Verification",
+                hint: "All suite checks pass",
+                active: verificationStage === "Full Suite Verified",
+              },
+            ].map((st) => (
+              <div
+                key={st.key}
+                className={`border-l-2 pl-3 transition-colors ${
+                  st.active ? "border-[#B84A24]" : "border-[#EAE6DF]"
+                }`}
+              >
                 <div
-                  key={st.key}
-                  className={`px-3.5 py-2.5 ${st.active ? "bg-[#FDF3EF]" : "bg-[#FFFFFF]"}`}
+                  className={`font-semibold ${
+                    st.active ? "text-[#B84A24]" : "text-[#181715]"
+                  }`}
                 >
-                  <div
-                    className={`font-semibold ${
-                      st.active ? "text-[#B84A24]" : "text-[#181715]"
-                    }`}
-                  >
-                    {st.label}
-                  </div>
-                  <div className="mt-0.5 text-[#5C5852]">{st.hint}</div>
+                  {st.label}
                 </div>
-              ))}
-            </div>
-          </SectionCard>
+                <div className="mt-0.5 text-[11px] text-[#5C5852]">{st.hint}</div>
+              </div>
+            ))}
+          </div>
 
           <SectionCard flush>
             {/* Informative Proposal Tabs: Defect Title, Severity, File & Line */}
-            <div className="border-b border-[#EFECE7] bg-[#FAF9F7] px-4 py-3">
+            <div className="border-b border-[#EAE6DF] px-4 py-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[#857F77]">
                   Proposed Patches ({proposals.length})
@@ -250,8 +250,8 @@ export function FixVerificationScreen({
                       onClick={() => setSelectedIdx(idx)}
                       className={`flex min-h-[44px] flex-col justify-between gap-1 rounded-[6px] border p-2.5 text-left transition-colors ${
                         active
-                          ? "border-[#B84A24] bg-[#FFFFFF] ring-1 ring-[#B84A24]/30"
-                          : "border-[#E6E2DC] bg-[#FFFFFF] hover:bg-[#FAF9F7]"
+                          ? "border-[#B84A24] bg-[#FDF3EF]/60"
+                          : "border-[#EAE6DF] bg-[#FFFFFF] hover:bg-[#FAF9F7]"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -306,7 +306,7 @@ export function FixVerificationScreen({
                     type="button"
                     onClick={() => setMobileTab(t.id)}
                     className={`min-h-[40px] rounded-[5px] font-medium ${
-                      mobileTab === t.id ? "bg-[#FFFFFF] text-[#181715] shadow-card" : "text-[#5C5852]"
+                      mobileTab === t.id ? "bg-[#FFFFFF] text-[#181715]" : "text-[#5C5852]"
                     }`}
                   >
                     {t.label}
@@ -459,7 +459,7 @@ export function FixVerificationScreen({
               </div>
             </div>
 
-            <div className="bg-[#F0FDF4]/50 p-4">
+            <div className="bg-[#FAF9F7]/40 p-4">
               <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#15803D]">
                 Corrected Sandbox
               </div>

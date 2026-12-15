@@ -275,18 +275,18 @@ export function PipelineModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#242424]/40 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#181715]/40 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="pipeline-modal-title"
     >
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] shadow-modal">
-        <div className="flex items-center justify-between border-b border-[#E4DED7] px-4 py-3">
+      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[8px] border border-[#EAE6DF] bg-[#FFFFFF] shadow-modal">
+        <div className="flex items-center justify-between border-b border-[#EAE6DF] px-4 py-3">
           <div>
-            <h2 id="pipeline-modal-title" className="text-sm font-semibold text-[#242424]">
+            <h2 id="pipeline-modal-title" className="text-sm font-semibold text-[#181715]">
               Complete Analysis Pipeline — {project.name}
             </h2>
-            <p className="text-[11.5px] text-[#686868]">
+            <p className="text-[11.5px] text-[#5C5852]">
               Orchestrates existing static, AI, Docker, debugging, and reporting engines sequentially.
             </p>
           </div>
@@ -295,7 +295,7 @@ export function PipelineModal({
             disabled={running}
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded p-1 text-[#686868] hover:bg-[#F4F1ED] disabled:opacity-40"
+            className="rounded p-1 text-[#5C5852] hover:bg-[#F4F2EE] disabled:opacity-40"
           >
             <X className="h-4 w-4" />
           </button>
@@ -303,16 +303,16 @@ export function PipelineModal({
 
         <div className="space-y-4 p-4 text-xs">
           {/* Consent & Efficiency Checkpoints */}
-          <div className="space-y-2 rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-3">
+          <div className="space-y-2 rounded-[6px] border border-[#EAE6DF] bg-[#FAF9F7] p-3">
             <label className="flex cursor-pointer items-start gap-2">
               <input
                 type="checkbox"
                 checked={aiConsent}
                 disabled={running}
                 onChange={(e) => setAiConsent(e.target.checked)}
-                className="mt-0.5 accent-[#A34E2C]"
+                className="mt-0.5 accent-[#B84A24]"
               />
-              <span className="text-[#242424]">
+              <span className="text-[#181715]">
                 <strong>External AI Consent:</strong> Allow sending secret-redacted Python source and
                 tracebacks to Groq ({aiReady ? "Connected" : "Unavailable"}).
               </span>
@@ -324,9 +324,9 @@ export function PipelineModal({
                 checked={dockerConsent}
                 disabled={running}
                 onChange={(e) => setDockerConsent(e.target.checked)}
-                className="mt-0.5 accent-[#A34E2C]"
+                className="mt-0.5 accent-[#B84A24]"
               />
-              <span className="text-[#242424]">
+              <span className="text-[#181715]">
                 <strong>Isolated Execution Permission:</strong> Authorize running project &amp;
                 generated tests inside ephemeral Docker ({dockerReady ? "Ready" : "Unavailable"}).
               </span>
@@ -338,15 +338,15 @@ export function PipelineModal({
                 checked={reuseExisting}
                 disabled={running}
                 onChange={(e) => setReuseExisting(e.target.checked)}
-                className="mt-0.5 accent-[#A34E2C]"
+                className="mt-0.5 accent-[#B84A24]"
               />
-              <span className="text-[#686868]">
+              <span className="text-[#5C5852]">
                 Reuse existing completed static/AI/test artifacts when present (conserves 8,000 TPM budget).
               </span>
             </label>
           </div>
 
-          <div className="rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-[11px] text-[#A66B12] flex items-center gap-2">
+          <div className="rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-[11px] text-[#B54708] flex items-center gap-2">
             <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
             Sandbox patch verification always requires separate approval inside Fix Verification.
           </div>
@@ -362,7 +362,7 @@ export function PipelineModal({
           )}
 
           {/* Stage Progress List */}
-          <div className="max-h-64 overflow-y-auto divide-y divide-[#E4DED7] rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF]">
+          <div className="max-h-64 overflow-y-auto divide-y divide-[#EAE6DF] rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF]">
             {stages.map((st, idx) => {
               const Icon =
                 st.state === "Completed"
@@ -378,30 +378,30 @@ export function PipelineModal({
                     <Icon
                       className={`h-4 w-4 shrink-0 ${
                         st.state === "Completed"
-                          ? "text-[#237A45]"
+                          ? "text-[#15803D]"
                           : st.state === "Running"
-                            ? "animate-spin text-[#A34E2C]"
+                            ? "animate-spin text-[#B84A24]"
                             : st.state === "Failed"
                               ? "text-[#B42318]"
-                              : "text-[#E4DED7]"
+                              : "text-[#EAE6DF]"
                       }`}
                     />
                     <div className="min-w-0">
-                      <div className="font-medium text-[#242424]">
+                      <div className="font-medium text-[#181715]">
                         {idx + 1}. {st.label}
                       </div>
-                      <div className="truncate text-[11px] text-[#686868]">{st.detail}</div>
+                      <div className="truncate text-[11px] text-[#5C5852]">{st.detail}</div>
                     </div>
                   </div>
                   <span
                     className={`shrink-0 rounded border px-2 py-0.5 text-[10.5px] font-semibold ${
                       st.state === "Completed"
-                        ? "border-[#C7DEC7] bg-[#F0F9F2] text-[#237A45]"
+                        ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
                         : st.state === "Running"
-                          ? "border-[#FDE68A] bg-[#FFFBEB] text-[#A66B12]"
+                          ? "border-[#FDE68A] bg-[#FFFBEB] text-[#B54708]"
                           : st.state === "Failed"
                             ? "border-[#FECACA] bg-[#FEF2F2] text-[#B42318]"
-                            : "border-[#E4DED7] bg-[#FAF8F5] text-[#686868]"
+                            : "border-[#EAE6DF] bg-[#FAF9F7] text-[#5C5852]"
                     }`}
                   >
                     {st.state}
@@ -413,7 +413,7 @@ export function PipelineModal({
 
           {/* Footer Controls */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <span className="flex items-center gap-1.5 font-mono text-[11.5px] text-[#686868]">
+            <span className="flex items-center gap-1.5 font-mono text-[11.5px] text-[#5C5852]">
               <Clock className="h-3.5 w-3.5" />
               Elapsed: {elapsedSec}s
             </span>
@@ -422,7 +422,7 @@ export function PipelineModal({
                 <button
                   type="button"
                   onClick={() => void executePipelineFrom(failedFromIdx)}
-                  className="flex items-center gap-1.5 rounded-[6px] border border-[#A34E2C] bg-[#FFFFFF] px-3 py-1.5 font-semibold text-[#A34E2C] hover:bg-[#FAF8F5]"
+                  className="flex items-center gap-1.5 rounded-[6px] border border-[#B84A24] bg-[#FFFFFF] px-3 py-1.5 font-semibold text-[#B84A24] hover:bg-[#FAF9F7]"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   Retry Failed Stage
@@ -432,7 +432,7 @@ export function PipelineModal({
                 type="button"
                 disabled={running}
                 onClick={onClose}
-                className="rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-3 py-1.5 font-medium text-[#242424] hover:bg-[#F4F1ED] disabled:opacity-50"
+                className="rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF] px-3 py-1.5 font-medium text-[#181715] hover:bg-[#F4F2EE] disabled:opacity-50"
               >
                 Close
               </button>
@@ -440,7 +440,7 @@ export function PipelineModal({
                 type="button"
                 disabled={running}
                 onClick={() => void executePipelineFrom(0)}
-                className="flex items-center gap-1.5 rounded-[6px] bg-[#A34E2C] px-4 py-1.5 font-semibold text-white hover:bg-[#8D4023] disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-1.5 font-semibold text-white hover:bg-[#9C3C1B] disabled:opacity-50"
               >
                 {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
                 {running ? "Running..." : "Start Pipeline"}

@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import type { AIStatusResponse, RunnerStatusResponse } from "../types/api";
+import { BrandLogo } from "./BrandLogo";
 
 export type NavSection =
   | "overview"
@@ -36,6 +37,7 @@ interface SidebarProps {
   backendStatus: "checking" | "connected" | "unavailable";
   aiStatus: AIStatusResponse | null;
   runnerStatus: RunnerStatusResponse | null;
+  aiRateLimitedUntil?: number | null;
 }
 
 interface NavGroup {
@@ -43,7 +45,15 @@ interface NavGroup {
   items: { id: NavSection; label: string; icon: typeof Home; requiresProject?: boolean }[];
 }
 
-type ServiceStateLabel = "Checking" | "Online" | "Connected" | "Ready" | "Degraded" | "Offline" | "Unavailable";
+type ServiceStateLabel =
+  | "Checking"
+  | "Online"
+  | "Connected"
+  | "Rate limited"
+  | "Ready"
+  | "Degraded"
+  | "Offline"
+  | "Unavailable";
 
 interface ServiceRow {
   id: string;
@@ -83,7 +93,8 @@ const NAV_GROUPS: NavGroup[] = [
 function buildServiceRows(
   backendStatus: "checking" | "connected" | "unavailable",
   aiStatus: AIStatusResponse | null,
-  runnerStatus: RunnerStatusResponse | null
+  runnerStatus: RunnerStatusResponse | null,
+  aiRateLimitedUntil?: number | null
 ): { rows: ServiceRow[]; allOperational: boolean; summaryText: string } {
   const apiRow: ServiceRow =
     backendStatus === "connected"
@@ -138,15 +149,26 @@ function buildServiceRows(
       tooltip: "AI Engine — Unavailable (backend API is offline)",
     };
   } else if (aiStatus.configured && aiStatus.connected) {
-    aiRow = {
-      id: "ai",
-      label: "AI Engine",
-      icon: Cpu,
-      statusLabel: "Connected",
-      dotClass: "bg-[#15803D]",
-      textClass: "text-[#181715]",
-      tooltip: `Groq AI Engine — Connected · Primary: ${aiStatus.primary_model} · Fallback: ${aiStatus.fallback_model}`,
-    };
+    const isRateLimited = Boolean(aiRateLimitedUntil && aiRateLimitedUntil > Date.now());
+    aiRow = isRateLimited
+      ? {
+          id: "ai",
+          label: "AI Engine",
+          icon: Cpu,
+          statusLabel: "Rate limited",
+          dotClass: "bg-[#B54708]",
+          textClass: "text-[#B54708]",
+          tooltip: `Groq AI Engine — Connected, temporary 8,000 TPM rate limit cooldown (${aiStatus.primary_model} / ${aiStatus.fallback_model})`,
+        }
+      : {
+          id: "ai",
+          label: "AI Engine",
+          icon: Cpu,
+          statusLabel: "Connected",
+          dotClass: "bg-[#15803D]",
+          textClass: "text-[#181715]",
+          tooltip: `Groq AI Engine — Connected · Primary: ${aiStatus.primary_model} · Fallback: ${aiStatus.fallback_model}`,
+        };
   } else if (aiStatus.configured && !aiStatus.connected) {
     aiRow = {
       id: "ai",
@@ -235,7 +257,9 @@ function buildServiceRows(
       ? "Checking system status"
       : backendStatus === "unavailable"
         ? "Backend service offline"
-        : "Limited service availability";
+        : aiRow.statusLabel === "Rate limited"
+          ? "AI rate-limited · Core ready"
+          : "Limited service availability";
 
   return { rows: [apiRow, aiRow, dockerRow], allOperational, summaryText };
 }
@@ -251,6 +275,7 @@ export function Sidebar({
   backendStatus,
   aiStatus,
   runnerStatus,
+  aiRateLimitedUntil,
 }: SidebarProps) {
   useEffect(() => {
     if (!mobileOpen) return;
@@ -264,7 +289,8 @@ export function Sidebar({
   const { rows: serviceRows, allOperational, summaryText } = buildServiceRows(
     backendStatus,
     aiStatus,
-    runnerStatus
+    runnerStatus,
+    aiRateLimitedUntil
   );
 
   const renderNav = (isMobileDrawer: boolean) => {
@@ -310,16 +336,10 @@ export function Sidebar({
                         locked
                           ? "cursor-not-allowed text-[#A8A199]"
                           : active
-                            ? "border border-[#E6E2DC] bg-[#FFFFFF] font-semibold text-[#181715]"
-                            : "border border-transparent font-medium text-[#5C5852] hover:bg-[#ECE8E1]/70 hover:text-[#181715]"
+                            ? "bg-[#EAE5DD]/90 font-semibold text-[#181715]"
+                            : "font-medium text-[#5C5852] hover:bg-[#EAE5DD]/50 hover:text-[#181715]"
                       }`}
                     >
-                      {active && !compact && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-[#B84A24]"
-                        />
-                      )}
                       <Icon
                         className={`h-4 w-4 shrink-0 ${
                           active ? "text-[#B84A24]" : locked ? "text-[#B9B2AA]" : "text-[#66615B]"
@@ -451,10 +471,13 @@ export function Sidebar({
             aria-hidden="true"
           />
           <aside className="relative z-10 flex h-full w-64 max-w-[82vw] flex-col border-r border-[#E6E2DC] bg-[#F4F2EE] shadow-modal">
-            <div className="flex h-[52px] items-center justify-between border-b border-[#E6E2DC] bg-[#FFFFFF] px-3.5">
-              <span className="text-sm font-semibold tracking-tight text-[#181715]">
-                TestPilot<span className="ml-1 text-[#B84A24]">AI</span>
-              </span>
+            <div className="flex h-14 items-center justify-between border-b border-[#EAE6DF] bg-[#FFFFFF] px-3.5">
+              <div className="flex items-center gap-2">
+                <BrandLogo size={20} />
+                <span className="text-[14px] font-semibold tracking-tight text-[#181715]">
+                  TestPilot <span className="text-[#B84A24]">AI</span>
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={onCloseMobile}

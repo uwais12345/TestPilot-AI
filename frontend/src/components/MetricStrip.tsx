@@ -231,46 +231,46 @@ export function MetricStrip({
 
   return (
     <div
-      className="no-print shrink-0 border-b border-[#E6E2DC] bg-[#FFFFFF]"
+      className="no-print shrink-0 border-b border-[#EAE6DF] bg-[#FFFFFF]"
       role="region"
       aria-label="Project quality metrics summary"
     >
-      <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
-        <div className="grid grid-cols-2 gap-px border-x border-[#EFECE7] bg-[#EFECE7] sm:grid-cols-3 lg:grid-cols-5">
+      <div className="mx-auto w-full max-w-6xl px-4 sm:px-8">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-4 py-4 sm:grid-cols-3 lg:grid-cols-5 lg:gap-8">
           <MetricCard
             label="Static Findings"
             value={staticValue}
             tone={staticTone}
             supporting={staticSupporting}
-            className="h-full bg-[#FFFFFF] px-3.5 py-2.5 sm:px-4 sm:py-3"
+            className="min-w-0"
           />
           <MetricCard
             label="AI Findings"
             value={aiValue}
             tone={aiTone}
             supporting={aiSupporting}
-            className="h-full bg-[#FFFFFF] px-3.5 py-2.5 sm:px-4 sm:py-3"
+            className="min-w-0"
           />
           <MetricCard
             label="Docker Tests"
             value={testsValue}
             tone={testsTone}
             supporting={testsSupporting}
-            className="h-full bg-[#FFFFFF] px-3.5 py-2.5 sm:px-4 sm:py-3"
+            className="min-w-0"
           />
           <MetricCard
             label="Line Coverage"
             value={coverageValue}
             tone={coverageTone}
             supporting={coverageSupporting}
-            className="h-full bg-[#FFFFFF] px-3.5 py-2.5 sm:px-4 sm:py-3"
+            className="min-w-0"
           />
           <MetricCard
             label="Learned Patterns"
             value={learningValue}
             tone={learningTone}
             supporting={learningSupporting}
-            className="col-span-2 h-full bg-[#FFFFFF] px-3.5 py-2.5 sm:col-span-2 sm:px-4 sm:py-3 lg:col-span-1"
+            className="col-span-2 min-w-0 sm:col-span-2 lg:col-span-1"
           />
         </div>
       </div>

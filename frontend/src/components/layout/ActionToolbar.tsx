@@ -29,10 +29,8 @@ export function ActionToolbar({
 
   return (
     <div
-      className={`flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between ${
-        embedded
-          ? ""
-          : `${TOKENS.layout.cardRadius} border border-[#E6E2DC] bg-[#FFFFFF] p-2.5 shadow-card`
+      className={`flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between ${
+        embedded ? "" : "pb-1"
       }`}
     >
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">

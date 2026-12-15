@@ -159,7 +159,7 @@ export function QualityReportsScreen({
 
               <ResponsiveGrid
                 cols={4}
-                className="rounded-[6px] border border-[#EFECE7] bg-[#FAF9F7] p-3.5"
+                className="border-y border-[#EAE6DF] py-3.5"
               >
                 <div className="min-w-0">
                   <span className="text-[10.5px] uppercase tracking-wider text-[#857F77]">
@@ -282,8 +282,8 @@ export function QualityReportsScreen({
               <h2 className="text-[14px] font-semibold text-[#181715]">
                 Execution, Coverage &amp; Sandbox Verification
               </h2>
-              <ResponsiveGrid cols={4} divided className="rounded-[6px] border border-[#E6E2DC]">
-                <div className="p-3">
+              <ResponsiveGrid cols={4} className="border-b border-[#EAE6DF] pb-4">
+                <div className="py-1">
                   <div className="text-[10.5px] uppercase tracking-wider text-[#857F77]">
                     Executed Tests
                   </div>
@@ -296,7 +296,7 @@ export function QualityReportsScreen({
                     {qualityReport.automated_testing.ai_generated_suites_count} AI suites
                   </div>
                 </div>
-                <div className="p-3">
+                <div className="py-1">
                   <div className="text-[10.5px] uppercase tracking-wider text-[#857F77]">
                     Measured Coverage
                   </div>
@@ -307,7 +307,7 @@ export function QualityReportsScreen({
                       : "Unavailable"}
                   </div>
                 </div>
-                <div className="p-3">
+                <div className="py-1">
                   <div className="text-[10.5px] uppercase tracking-wider text-[#857F77]">
                     Fix Status
                   </div>
@@ -321,7 +321,7 @@ export function QualityReportsScreen({
                     </div>
                   )}
                 </div>
-                <div className="p-3">
+                <div className="py-1">
                   <div className="text-[10.5px] uppercase tracking-wider text-[#857F77]">
                     Source Integrity
                   </div>
@@ -340,7 +340,7 @@ export function QualityReportsScreen({
                 qualityReport.fix_verification.baseline_failed !== null &&
                 qualityReport.fix_verification.corrected_passed !== null &&
                 qualityReport.fix_verification.corrected_failed !== null && (
-                  <div className="space-y-2.5 rounded-[6px] border border-[#EFECE7] bg-[#FAF9F7] p-3.5">
+                  <div className="space-y-2.5 pt-1">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-[#857F77]">
                       Before vs. After Sandbox Test Comparison
                     </div>

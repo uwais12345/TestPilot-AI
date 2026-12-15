@@ -65,16 +65,16 @@ export function ExecutionPermissionModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#242424]/40 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#181715]/40 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="exec-modal-title"
     >
-      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] shadow-modal">
-        <div className="flex items-center justify-between border-b border-[#E4DED7] px-4 py-3">
+      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-[8px] border border-[#EAE6DF] bg-[#FFFFFF] shadow-modal">
+        <div className="flex items-center justify-between border-b border-[#EAE6DF] px-4 py-3">
           <div className="flex items-center gap-2">
-            <Container className="h-4 w-4 text-[#A34E2C]" />
-            <h2 id="exec-modal-title" className="text-sm font-semibold text-[#242424]">
+            <Container className="h-4 w-4 text-[#B84A24]" />
+            <h2 id="exec-modal-title" className="text-sm font-semibold text-[#181715]">
               Isolated Docker Test Execution Permission
             </h2>
           </div>
@@ -82,21 +82,21 @@ export function ExecutionPermissionModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded p-1 text-[#686868] hover:bg-[#F4F1ED] hover:text-[#242424]"
+            className="rounded p-1 text-[#5C5852] hover:bg-[#F4F2EE] hover:text-[#181715]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 p-4 text-xs">
-          <div className="rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-3">
+          <div className="rounded-[6px] border border-[#EAE6DF] bg-[#FAF9F7] p-3">
             <div className="flex justify-between">
-              <span className="text-[#686868]">Active Project:</span>
-              <span className="font-semibold text-[#242424]">{project.name}</span>
+              <span className="text-[#5C5852]">Active Project:</span>
+              <span className="font-semibold text-[#181715]">{project.name}</span>
             </div>
             <div className="mt-1 flex justify-between">
-              <span className="text-[#686868]">Runner Image:</span>
-              <span className="font-mono font-medium text-[#A34E2C]">
+              <span className="text-[#5C5852]">Runner Image:</span>
+              <span className="font-mono font-medium text-[#B84A24]">
                 {runnerStatus?.runner_image || "testpilot-runner:py312"}
               </span>
             </div>
@@ -116,45 +116,45 @@ export function ExecutionPermissionModal({
           )}
 
           <div className="space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#686868]">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5C5852]">
               Select Tests to Execute
             </p>
-            <label className="flex cursor-pointer items-center gap-2 rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] px-3 py-2">
+            <label className="flex cursor-pointer items-center gap-2 rounded-[6px] border border-[#EAE6DF] bg-[#FAF9F7] px-3 py-2">
               <input
                 type="checkbox"
                 checked={includeExisting}
                 onChange={(e) => setIncludeExisting(e.target.checked)}
-                className="accent-[#A34E2C]"
+                className="accent-[#B84A24]"
               />
-              <span className="text-[#242424]">
+              <span className="text-[#181715]">
                 Include existing developer tests (<code className="font-mono">tests/</code>)
               </span>
             </label>
 
             {generatedTests.length > 0 && (
-              <div className="max-h-32 space-y-1 overflow-y-auto rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-2">
+              <div className="max-h-32 space-y-1 overflow-y-auto rounded-[6px] border border-[#EAE6DF] bg-[#FAF9F7] p-2">
                 {generatedTests.map((t) => (
                   <label
                     key={t.id}
-                    className="flex cursor-pointer items-center justify-between gap-2 rounded px-1.5 py-1 hover:bg-[#F4F1ED]"
+                    className="flex cursor-pointer items-center justify-between gap-2 rounded px-1.5 py-1 hover:bg-[#F4F2EE]"
                   >
                     <span className="flex items-center gap-2">
                       <input
                         type="checkbox"
                         checked={selectedIds.includes(t.id)}
                         onChange={() => toggleId(t.id)}
-                        className="accent-[#A34E2C]"
+                        className="accent-[#B84A24]"
                       />
-                      <span className="font-mono text-[#242424]">{t.test_file_name}</span>
+                      <span className="font-mono text-[#181715]">{t.test_file_name}</span>
                     </span>
-                    <span className="text-[10.5px] text-[#686868]">{t.target_file}</span>
+                    <span className="text-[10.5px] text-[#5C5852]">{t.target_file}</span>
                   </label>
                 ))}
               </div>
             )}
           </div>
 
-          <div className="rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] p-3 text-[11px] text-[#A66B12]">
+          <div className="rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] p-3 text-[11px] text-[#B54708]">
             <div className="flex items-center gap-1.5 font-semibold">
               <ShieldAlert className="h-3.5 w-3.5" />
               Sandbox Boundaries &amp; Limitations
@@ -170,14 +170,14 @@ export function ExecutionPermissionModal({
             </ul>
           </div>
 
-          <label className="flex cursor-pointer items-start gap-2 rounded-[6px] border border-[#E4DED7] bg-[#F4F1ED] p-3">
+          <label className="flex cursor-pointer items-start gap-2 rounded-[6px] border border-[#EAE6DF] bg-[#F4F2EE] p-3">
             <input
               type="checkbox"
               checked={permissionGranted}
               onChange={(e) => setPermissionGranted(e.target.checked)}
-              className="mt-0.5 accent-[#A34E2C]"
+              className="mt-0.5 accent-[#B84A24]"
             />
-            <span className="font-medium text-[#242424]">
+            <span className="font-medium text-[#181715]">
               I grant explicit permission to execute the selected tests inside the isolated Docker
               container.
             </span>
@@ -187,7 +187,7 @@ export function ExecutionPermissionModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-3 py-1.5 font-medium text-[#242424] hover:bg-[#F4F1ED]"
+              className="rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF] px-3 py-1.5 font-medium text-[#181715] hover:bg-[#F4F2EE]"
             >
               Cancel
             </button>
@@ -199,7 +199,7 @@ export function ExecutionPermissionModal({
                 (!includeExisting && selectedIds.length === 0) ||
                 isRunningTests
               }
-              className="flex items-center gap-1.5 rounded-[6px] bg-[#A34E2C] px-4 py-1.5 font-semibold text-white hover:bg-[#8D4023] disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-1.5 font-semibold text-white hover:bg-[#9C3C1B] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isRunningTests && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Run Selected Tests

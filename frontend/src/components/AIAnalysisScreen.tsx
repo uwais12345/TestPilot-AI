@@ -262,30 +262,30 @@ export function AIAnalysisScreen({
   return (
     <PageContainer header={header} notices={!aiReady || isAiAnalyzing ? notices : undefined}>
       {aiAnalysis.summary_text && (
-        <SectionCard flush>
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs">
+        <div className="border-b border-[#EAE6DF] pb-4 text-[13px]">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <p className="min-w-0 flex-1 leading-relaxed text-[#5C5852]">
-              <strong className="font-medium text-[#181715]">Summary:</strong>{" "}
+              <strong className="font-semibold text-[#181715]">Summary:</strong>{" "}
               {aiAnalysis.summary_text}
             </p>
             {retrievedPatterns.length > 0 && (
               <button
                 type="button"
                 onClick={() => setShowPatterns((v) => !v)}
-                className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-[5px] border border-[#E6E2DC] bg-[#FAF9F7] px-2.5 py-1 text-[11px] font-medium text-[#181715] hover:bg-[#F4F2EE]"
+                className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF] px-2.5 py-1 text-[11.5px] font-medium text-[#181715] hover:bg-[#F4F2EE]"
               >
-                <Database className="h-3 w-3 text-[#B84A24]" />
+                <Database className="h-3.5 w-3.5 text-[#B84A24]" />
                 {retrievedPatterns.length} memory hint{retrievedPatterns.length > 1 ? "s" : ""}
                 {showPatterns ? (
-                  <ChevronDown className="h-3 w-3" />
+                  <ChevronDown className="h-3.5 w-3.5" />
                 ) : (
-                  <ChevronRight className="h-3 w-3" />
+                  <ChevronRight className="h-3.5 w-3.5" />
                 )}
               </button>
             )}
           </div>
           {showPatterns && retrievedPatterns.length > 0 && (
-            <div className="border-t border-[#EFECE7] bg-[#FAF9F7] px-4 py-2.5 text-[11.5px]">
+            <div className="mt-3 pt-2.5 text-[12px]">
               <div className="mb-1.5 font-medium text-[#181715]">
                 Advisory TF-IDF Memory Patterns Retrieved (non-authoritative)
               </div>
@@ -293,7 +293,7 @@ export function AIAnalysisScreen({
                 {retrievedPatterns.map((rp) => (
                   <span
                     key={rp.id}
-                    className="rounded border border-[#E6E2DC] bg-[#FFFFFF] px-2 py-1 text-[#5C5852]"
+                    className="rounded-[5px] border border-[#EAE6DF] bg-[#FFFFFF] px-2.5 py-1 text-[#5C5852]"
                   >
                     <strong className="text-[#181715]">{rp.category}</strong> ·{" "}
                     <span className="font-mono text-[#B84A24]">
@@ -305,7 +305,7 @@ export function AIAnalysisScreen({
               </div>
             </div>
           )}
-        </SectionCard>
+        </div>
       )}
 
       <ActionToolbar
@@ -361,8 +361,8 @@ export function AIAnalysisScreen({
           }}
         />
       ) : (
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-          <div className="overflow-hidden rounded-[8px] border border-[#E6E2DC] bg-[#FFFFFF] divide-y divide-[#EFECE7] shadow-card lg:col-span-5">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+          <div className="overflow-hidden rounded-[8px] border border-[#EAE6DF] bg-[#FFFFFF] divide-y divide-[#EFECE7] lg:col-span-5">
             {filteredFindings.map((f) => {
               const isSelected = activeFinding?.id === f.id;
               const mobileOpen = mobileExpandedIds.has(f.id);
@@ -440,7 +440,7 @@ export function AIAnalysisScreen({
           </div>
 
           {activeFinding && (
-            <div className="hidden lg:flex lg:col-span-7 lg:sticky lg:top-0 lg:max-h-[calc(100vh-195px)] flex-col overflow-y-auto rounded-[8px] border border-[#E6E2DC] bg-[#FFFFFF] shadow-card">
+            <div className="hidden lg:flex lg:col-span-7 lg:sticky lg:top-0 lg:max-h-[calc(100vh-195px)] flex-col overflow-y-auto rounded-[8px] border border-[#EAE6DF] bg-[#FFFFFF]">
               <div className="flex items-start justify-between gap-3 border-b border-[#EFECE7] px-5 py-4">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -451,14 +451,14 @@ export function AIAnalysisScreen({
                     >
                       {activeFinding.severity}
                     </span>
-                    <span className="rounded border border-[#E6E2DC] bg-[#FAF9F7] px-2 py-0.5 text-[10.5px] font-medium text-[#5C5852]">
+                    <span className="rounded bg-[#F4F2EE] px-2 py-0.5 text-[10.5px] font-medium text-[#5C5852]">
                       {activeFinding.issue_type}
                     </span>
                     <span
-                      className={`rounded border px-2 py-0.5 text-[10.5px] font-medium ${
+                      className={`rounded px-2 py-0.5 text-[10.5px] font-medium ${
                         activeFinding.linked_finding_id
-                          ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
-                          : "border-[#FEDF89] bg-[#FFFAEB] text-[#B54708]"
+                          ? "bg-[#F0FDF4] text-[#15803D]"
+                          : "bg-[#FFFAEB] text-[#B54708]"
                       }`}
                     >
                       {activeFinding.linked_finding_id
@@ -469,10 +469,10 @@ export function AIAnalysisScreen({
                       Confidence: {activeFinding.confidence}
                     </span>
                   </div>
-                  <h2 className="mt-2 text-[15px] font-semibold text-[#181715]">
+                  <h2 className="mt-2.5 text-[16px] font-semibold text-[#181715]">
                     {activeFinding.title}
                   </h2>
-                  <div className="mt-0.5 font-mono text-[11.5px] text-[#B84A24]">
+                  <div className="mt-0.5 font-mono text-[12px] text-[#B84A24]">
                     {activeFinding.file_path}:{activeFinding.line_number}
                     {activeFinding.end_line && activeFinding.end_line !== activeFinding.line_number
                       ? `–${activeFinding.end_line}`
@@ -483,47 +483,49 @@ export function AIAnalysisScreen({
                 <button
                   type="button"
                   onClick={() => onInspectFindingInCode(activeFinding)}
-                  className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715] hover:border-[#B84A24] hover:text-[#B84A24]"
+                  className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#181715] hover:border-[#B84A24] hover:text-[#B84A24]"
                 >
                   <Code2 className="h-3.5 w-3.5" />
                   Inspect Code
                 </button>
               </div>
 
-              <div className="space-y-4 p-5 text-xs">
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#857F77]">
+              <div className="divide-y divide-[#EFECE7] px-5 text-[13px]">
+                <div className="py-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#857F77]">
                     Root Cause Analysis
                   </div>
                   <p className="mt-1.5 leading-relaxed text-[#181715]">{activeFinding.root_cause}</p>
                 </div>
 
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#857F77]">
+                <div className="py-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#857F77]">
                     Observed / Potential Impact
                   </div>
                   <p className="mt-1.5 leading-relaxed text-[#5C5852]">{activeFinding.impact}</p>
                 </div>
 
-                <div className="rounded-[6px] border border-[#BBF7D0] bg-[#F0FDF4] p-3.5">
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#15803D]">
-                    Recommended Correction
+                <div className="py-4">
+                  <div className="border-l-2 border-[#15803D] pl-3.5">
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#15803D]">
+                      Recommended Correction
+                    </div>
+                    <p className="mt-1 leading-relaxed text-[#181715]">
+                      {activeFinding.fix_suggestion}
+                    </p>
                   </div>
-                  <p className="mt-1 leading-relaxed text-[#181715]">
-                    {activeFinding.fix_suggestion}
-                  </p>
                 </div>
 
                 {activeFinding.suggested_patch && (
-                  <div>
-                    <div className="mb-1.5 flex items-center justify-between">
-                      <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#857F77]">
+                  <div className="py-4">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#857F77]">
                         Suggested Patch (Read-Only Advisory)
                       </span>
                       <button
                         type="button"
                         onClick={() => void copyPatch(activeFinding.id, activeFinding.suggested_patch!)}
-                        className="inline-flex items-center gap-1 rounded-[5px] border border-[#E6E2DC] bg-[#FFFFFF] px-2 py-1 text-[11px] font-medium text-[#5C5852] hover:bg-[#FAF9F7]"
+                        className="inline-flex items-center gap-1 rounded-[5px] border border-[#EAE6DF] bg-[#FFFFFF] px-2.5 py-1 text-[11px] font-medium text-[#5C5852] hover:bg-[#FAF9F7]"
                       >
                         {copiedId === activeFinding.id ? (
                           <>
@@ -538,7 +540,7 @@ export function AIAnalysisScreen({
                         )}
                       </button>
                     </div>
-                    <pre className="max-h-64 overflow-auto rounded-[6px] border border-[#E6E2DC] bg-[#FAF9F7] p-3 font-mono text-[11.5px] leading-relaxed text-[#181715]">
+                    <pre className="max-h-64 overflow-auto rounded-[6px] border border-[#EAE6DF] bg-[#FAF9F7] p-3 font-mono text-[12px] leading-relaxed text-[#181715]">
                       {activeFinding.suggested_patch}
                     </pre>
                   </div>

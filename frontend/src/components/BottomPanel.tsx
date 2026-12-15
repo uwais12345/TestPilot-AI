@@ -134,11 +134,11 @@ export function BottomPanel({
         fullHeight
           ? "min-h-0 flex-1"
           : collapsed
-            ? "h-9 border-t border-[#E4DED7]"
-            : "border-t border-[#E4DED7]"
+            ? "h-9 border-t border-[#EAE6DF]"
+            : "border-t border-[#EAE6DF]"
       }`}
     >
-      <div className="flex h-9 shrink-0 items-center justify-between border-b border-[#E4DED7] bg-[#FAF8F5] px-3">
+      <div className="flex h-9 shrink-0 items-center justify-between border-b border-[#EAE6DF] bg-[#FAF9F7] px-3">
         <div className="flex items-center gap-1 overflow-x-auto">
           {(
             [
@@ -166,8 +166,8 @@ export function BottomPanel({
                 }}
                 className={`flex shrink-0 items-center gap-1.5 rounded-[5px] px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
                   active
-                    ? "bg-[#F4F1ED] font-semibold text-[#A34E2C]"
-                    : "text-[#686868] hover:bg-[#F4F1ED]/60 hover:text-[#242424]"
+                    ? "bg-[#F4F2EE] font-semibold text-[#B84A24]"
+                    : "text-[#5C5852] hover:bg-[#F4F2EE]/60 hover:text-[#181715]"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -183,7 +183,7 @@ export function BottomPanel({
               type="button"
               disabled={!dockerReady}
               onClick={onOpenRunTestsModal}
-              className="flex items-center gap-1 rounded-[5px] bg-[#A34E2C] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#8D4023] disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex items-center gap-1 rounded-[5px] bg-[#B84A24] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#9C3C1B] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Play className="h-3 w-3" />
               Run Tests
@@ -194,7 +194,7 @@ export function BottomPanel({
               type="button"
               onClick={() => setCollapsed((v) => !v)}
               aria-label={collapsed ? "Expand bottom console" : "Collapse bottom console"}
-              className="rounded p-1 text-[#686868] hover:bg-[#F4F1ED] hover:text-[#242424]"
+              className="rounded p-1 text-[#5C5852] hover:bg-[#F4F2EE] hover:text-[#181715]"
             >
               {collapsed ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </button>
@@ -447,11 +447,11 @@ export function BottomPanel({
 
           {activeTab === "console" && (
             <div className="grid h-full grid-cols-1 gap-3 lg:grid-cols-2">
-              <div className="flex flex-col rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-2.5">
-                <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[#686868]">
+              <div className="flex flex-col rounded-[6px] border border-[#EAE6DF] bg-[#FAF9F7] p-2.5">
+                <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[#5C5852]">
                   Docker Container Output
                 </div>
-                <pre className="min-h-0 flex-1 overflow-auto font-mono text-[11px] leading-relaxed text-[#242424]">
+                <pre className="min-h-0 flex-1 overflow-auto font-mono text-[11px] leading-relaxed text-[#181715]">
                   {activeTestRun
                     ? [activeTestRun.stdout_excerpt, activeTestRun.stderr_excerpt]
                         .filter(Boolean)
@@ -459,25 +459,25 @@ export function BottomPanel({
                     : "Run tests inside Docker to capture output."}
                 </pre>
               </div>
-              <div className="flex flex-col rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-2.5">
-                <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[#686868]">
+              <div className="flex flex-col rounded-[6px] border border-[#EAE6DF] bg-[#FAF9F7] p-2.5">
+                <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[#5C5852]">
                   Static Analysis Logs
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto space-y-1 font-mono text-[11px]">
                   {summary && summary.logs.length > 0 ? (
                     summary.logs.map((log, i) => (
                       <div key={i} className="flex items-start gap-2">
-                        <span className="shrink-0 text-[#686868]">
+                        <span className="shrink-0 text-[#5C5852]">
                           {new Date(log.timestamp).toLocaleTimeString()}
                         </span>
-                        <span className="shrink-0 font-semibold text-[#A34E2C]">[{log.stage}]</span>
+                        <span className="shrink-0 font-semibold text-[#B84A24]">[{log.stage}]</span>
                         <span
                           className={
                             log.level === "error"
                               ? "text-[#B42318]"
                               : log.level === "warning"
-                                ? "text-[#A66B12]"
-                                : "text-[#242424]"
+                                ? "text-[#B54708]"
+                                : "text-[#181715]"
                           }
                         >
                           {log.message}
@@ -485,7 +485,7 @@ export function BottomPanel({
                       </div>
                     ))
                   ) : (
-                    <span className="text-[#686868]">No static analysis logs recorded yet.</span>
+                    <span className="text-[#5C5852]">No static analysis logs recorded yet.</span>
                   )}
                 </div>
               </div>
@@ -496,21 +496,21 @@ export function BottomPanel({
             <div className="space-y-2">
               {activeTestRun?.coverage_report?.available ? (
                 <>
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] px-3 py-2">
-                    <span className="font-semibold text-[#242424]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[#EAE6DF] bg-[#FAF9F7] px-3 py-2">
+                    <span className="font-semibold text-[#181715]">
                       Measured Line Coverage:{" "}
-                      <span className="font-mono text-[#A34E2C]">
+                      <span className="font-mono text-[#B84A24]">
                         {activeTestRun.coverage_report.total_percentage?.toFixed(2)}%
                       </span>
                     </span>
-                    <span className="text-[11px] text-[#686868]">
+                    <span className="text-[11px] text-[#5C5852]">
                       {activeTestRun.coverage_report.covered_statements} /{" "}
                       {activeTestRun.coverage_report.total_statements} statements
                     </span>
                   </div>
-                  <div className="overflow-x-auto rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF]">
+                  <div className="overflow-x-auto rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF]">
                     <table className="w-full text-left text-[11.5px]">
-                      <thead className="border-b border-[#E4DED7] bg-[#FAF8F5] text-[#686868]">
+                      <thead className="border-b border-[#EAE6DF] bg-[#FAF9F7] text-[#5C5852]">
                         <tr>
                           <th className="px-3 py-1.5 font-semibold">File</th>
                           <th className="px-3 py-1.5 font-semibold">Covered</th>
@@ -518,14 +518,14 @@ export function BottomPanel({
                           <th className="px-3 py-1.5 font-semibold">Missing Lines</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E4DED7]">
+                      <tbody className="divide-y divide-[#EAE6DF]">
                         {activeTestRun.coverage_report.files.map((fc) => (
                           <tr key={fc.file_path}>
-                            <td className="px-3 py-1.5 font-mono text-[#242424]">{fc.file_path}</td>
-                            <td className="px-3 py-1.5 font-mono text-[#686868]">
+                            <td className="px-3 py-1.5 font-mono text-[#181715]">{fc.file_path}</td>
+                            <td className="px-3 py-1.5 font-mono text-[#5C5852]">
                               {fc.covered_count}/{fc.num_statements}
                             </td>
-                            <td className="px-3 py-1.5 font-mono font-semibold text-[#A34E2C]">
+                            <td className="px-3 py-1.5 font-mono font-semibold text-[#B84A24]">
                               {fc.coverage_percentage !== null
                                 ? `${fc.coverage_percentage.toFixed(1)}%`
                                 : "N/A"}
@@ -540,7 +540,7 @@ export function BottomPanel({
                   </div>
                 </>
               ) : (
-                <p className="text-[#686868]">
+                <p className="text-[#5C5852]">
                   Coverage unavailable. Execute tests inside Docker to collect Coverage.py data.
                 </p>
               )}
@@ -558,8 +558,8 @@ export function BottomPanel({
                       onClick={() => setSelectedTestId(t.id)}
                       className={`rounded-[5px] border px-2 py-1 font-mono text-[11px] ${
                         activeTest?.id === t.id
-                          ? "border-[#A34E2C] bg-[#F4F1ED] font-semibold text-[#A34E2C]"
-                          : "border-[#E4DED7] bg-[#FFFFFF] text-[#686868] hover:bg-[#FAF8F5]"
+                          ? "border-[#B84A24] bg-[#F4F2EE] font-semibold text-[#B84A24]"
+                          : "border-[#EAE6DF] bg-[#FFFFFF] text-[#5C5852] hover:bg-[#FAF9F7]"
                       }`}
                     >
                       {t.test_file_name}
@@ -571,10 +571,10 @@ export function BottomPanel({
                     <button
                       type="button"
                       onClick={() => void copyTestCode(activeTest.id, activeTest.test_code)}
-                      className="flex items-center gap-1 rounded-[5px] border border-[#E4DED7] bg-[#FFFFFF] px-2 py-1 text-[11px] text-[#242424] hover:bg-[#F4F1ED]"
+                      className="flex items-center gap-1 rounded-[5px] border border-[#EAE6DF] bg-[#FFFFFF] px-2 py-1 text-[11px] text-[#181715] hover:bg-[#F4F2EE]"
                     >
                       {copiedTestId === activeTest.id ? (
-                        <Check className="h-3 w-3 text-[#237A45]" />
+                        <Check className="h-3 w-3 text-[#15803D]" />
                       ) : (
                         <Copy className="h-3 w-3" />
                       )}
@@ -585,7 +585,7 @@ export function BottomPanel({
                     type="button"
                     disabled={!hasActiveProject || isGeneratingTests}
                     onClick={() => onGenerateTests(selectedFilePath)}
-                    className="flex items-center gap-1 rounded-[5px] bg-[#A34E2C] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#8D4023] disabled:opacity-50"
+                    className="flex items-center gap-1 rounded-[5px] bg-[#B84A24] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#9C3C1B] disabled:opacity-50"
                   >
                     {isGeneratingTests ? (
                       <Loader2 className="h-3 w-3 animate-spin" />
@@ -602,16 +602,16 @@ export function BottomPanel({
               {activeTest ? (
                 <div className="min-h-0 flex-1 overflow-y-auto space-y-2">
                   {activeTest.syntax_error && (
-                    <div className="rounded border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1 text-[11px] text-[#A66B12]">
+                    <div className="rounded border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1 text-[11px] text-[#B54708]">
                       {activeTest.syntax_error}
                     </div>
                   )}
-                  <pre className="overflow-x-auto rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-2.5 font-mono text-[11px] leading-relaxed text-[#242424]">
+                  <pre className="overflow-x-auto rounded-[6px] border border-[#EAE6DF] bg-[#FAF9F7] p-2.5 font-mono text-[11px] leading-relaxed text-[#181715]">
                     {activeTest.test_code}
                   </pre>
                 </div>
               ) : (
-                <p className="text-[#686868]">
+                <p className="text-[#5C5852]">
                   No AI-generated Pytest suites yet.
                 </p>
               )}
@@ -646,39 +646,39 @@ export function BottomPanel({
                         </div>
                       </div>
                       <div>
-                        <div className="text-[10px] text-[#686868]">Classes</div>
-                        <div className="font-bold text-[#242424]">
+                        <div className="text-[10px] text-[#5C5852]">Classes</div>
+                        <div className="font-bold text-[#181715]">
                           {summary.measured_metrics.total_classes}
                         </div>
                       </div>
                     </div>
                   </div>
-                  <div className="rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-2.5">
-                    <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#686868]">
+                  <div className="rounded-[6px] border border-[#EAE6DF] bg-[#FAF9F7] p-2.5">
+                    <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#5C5852]">
                       Heuristic Quality Indicators
                     </div>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 font-mono text-xs">
                       <div>
-                        <div className="text-[10px] text-[#686868]">Long Fns</div>
-                        <div className="font-bold text-[#A66B12]">
+                        <div className="text-[10px] text-[#5C5852]">Long Fns</div>
+                        <div className="font-bold text-[#B54708]">
                           {summary.heuristic_metrics.long_functions_count}
                         </div>
                       </div>
                       <div>
-                        <div className="text-[10px] text-[#686868]">Deep Nest</div>
-                        <div className="font-bold text-[#A66B12]">
+                        <div className="text-[10px] text-[#5C5852]">Deep Nest</div>
+                        <div className="font-bold text-[#B54708]">
                           {summary.heuristic_metrics.deeply_nested_functions_count}
                         </div>
                       </div>
                       <div>
-                        <div className="text-[10px] text-[#686868]">High Cmplx</div>
-                        <div className="font-bold text-[#A66B12]">
+                        <div className="text-[10px] text-[#5C5852]">High Cmplx</div>
+                        <div className="font-bold text-[#B54708]">
                           {summary.heuristic_metrics.high_complexity_functions_count}
                         </div>
                       </div>
                       <div>
-                        <div className="text-[10px] text-[#686868]">Duplicates</div>
-                        <div className="font-bold text-[#A66B12]">
+                        <div className="text-[10px] text-[#5C5852]">Duplicates</div>
+                        <div className="font-bold text-[#B54708]">
                           {summary.heuristic_metrics.duplicate_function_groups_count}
                         </div>
                       </div>
@@ -686,18 +686,18 @@ export function BottomPanel({
                   </div>
                 </>
               ) : (
-                <p className="text-[#686868]">Run static analysis to inspect quality metrics.</p>
+                <p className="text-[#5C5852]">Run static analysis to inspect quality metrics.</p>
               )}
             </div>
           )}
 
           {activeTab === "artifacts" && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[#EAE6DF] bg-[#FAF9F7] p-3">
               <div>
-                <div className="font-semibold text-[#242424]">
+                <div className="font-semibold text-[#181715]">
                   Consolidated Software Quality Report Artifacts
                 </div>
-                <p className="mt-0.5 text-[11px] text-[#686868]">
+                <p className="mt-0.5 text-[11px] text-[#5C5852]">
                   {qualityReport
                     ? `Generated ${new Date(qualityReport.report_generated_at).toLocaleString()} for ${qualityReport.project_overview.project_name}.`
                     : "Export Markdown or JSON reports assembled directly from SQLite."}
@@ -707,7 +707,7 @@ export function BottomPanel({
                 <button
                   type="button"
                   onClick={onOpenQualityReports}
-                  className="rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-3 py-1.5 text-[11.5px] font-semibold text-[#242424] hover:bg-[#F4F1ED]"
+                  className="rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF] px-3 py-1.5 text-[11.5px] font-semibold text-[#181715] hover:bg-[#F4F2EE]"
                 >
                   Open Report View
                 </button>
@@ -715,16 +715,16 @@ export function BottomPanel({
                   type="button"
                   disabled={!hasActiveProject}
                   onClick={() => onExportReport("markdown")}
-                  className="flex items-center gap-1 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-3 py-1.5 text-[11.5px] font-semibold text-[#242424] hover:bg-[#F4F1ED] disabled:opacity-50"
+                  className="flex items-center gap-1 rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF] px-3 py-1.5 text-[11.5px] font-semibold text-[#181715] hover:bg-[#F4F2EE] disabled:opacity-50"
                 >
-                  <Download className="h-3.5 w-3.5 text-[#A34E2C]" />
+                  <Download className="h-3.5 w-3.5 text-[#B84A24]" />
                   Markdown
                 </button>
                 <button
                   type="button"
                   disabled={!hasActiveProject}
                   onClick={() => onExportReport("json")}
-                  className="flex items-center gap-1 rounded-[6px] bg-[#A34E2C] px-3 py-1.5 text-[11.5px] font-semibold text-white hover:bg-[#8D4023] disabled:opacity-50"
+                  className="flex items-center gap-1 rounded-[6px] bg-[#B84A24] px-3 py-1.5 text-[11.5px] font-semibold text-white hover:bg-[#9C3C1B] disabled:opacity-50"
                 >
                   <Download className="h-3.5 w-3.5" />
                   JSON

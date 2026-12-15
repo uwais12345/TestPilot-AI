@@ -19,6 +19,32 @@ import type {
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 
+export class ApiRateLimitError extends Error {
+  readonly retryAfterSeconds: number;
+  constructor(message: string, retryAfterSeconds: number) {
+    super(message);
+    this.name = "ApiRateLimitError";
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+/**
+ * Deduplicate repeated retry clauses (e.g. backend "... Please wait ~15s and retry. Wait ~15s and retry.")
+ * into a single concise user-facing waiting notice.
+ */
+function formatRateLimitMessage(rawDetail: string, retryHeader: string | null): string {
+  const headerSecs = retryHeader ? Math.max(1, Math.round(Number(retryHeader) || 0)) : 0;
+  const match = rawDetail.match(/~?(\d+)\s*s/i);
+  const secs = match ? Number(match[1]) : headerSecs;
+  const cleaned = rawDetail
+    .replace(/(?:please\s+)?wait\s*~?\d+\s*s\s*(?:before\s+retrying|and\s+retry(?:ing)?|and\s+try\s+again)\.?\s*/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  const base = cleaned || "Groq rate limit reached.";
+  const waitSentence = secs > 0 ? `Please retry in ~${secs}s.` : "Please wait a moment and retry.";
+  return base.endsWith(".") ? `${base} ${waitSentence}` : `${base}. ${waitSentence}`;
+}
+
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, init);
   if (!response.ok) {
@@ -31,10 +57,11 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // Ignore non-JSON error body
     }
-    if (response.status === 429 && !detail.toLowerCase().includes("wait")) {
+    if (response.status === 429) {
       const retryAfter = response.headers.get("Retry-After");
-      const waitMsg = retryAfter ? ` Please wait ~${retryAfter}s and try again.` : " Please wait a moment and try again.";
-      detail = `${detail}${waitMsg}`;
+      const match = detail.match(/~?(\d+)\s*s/i);
+      const secs = match ? Number(match[1]) : Math.max(1, Math.round(Number(retryAfter) || 15));
+      throw new ApiRateLimitError(formatRateLimitMessage(detail, retryAfter), secs);
     }
     throw new Error(detail);
   }

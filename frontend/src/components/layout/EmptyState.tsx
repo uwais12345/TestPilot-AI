@@ -39,15 +39,15 @@ export function EmptyState({
 
   return (
     <div
-      className={`flex flex-col items-center justify-center ${TOKENS.layout.cardRadius} border border-[#E6E2DC] bg-[#FFFFFF] px-6 text-center shadow-card ${
-        compact ? "py-10" : "min-h-[300px] py-12"
+      className={`flex flex-col items-center justify-center ${TOKENS.layout.cardRadius} border border-dashed border-[#DFDAD1] bg-[#FFFFFF]/65 px-6 text-center ${
+        compact ? "py-9" : "min-h-[260px] py-12"
       }`}
     >
-      <div className="flex h-10 w-10 items-center justify-center rounded-[8px] border border-[#E6E2DC] bg-[#FAF9F7]">
+      <div className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-[#FDF3EF]">
         <Icon className="h-5 w-5 text-[#B84A24]" />
       </div>
-      <h2 className="mt-3.5 text-sm font-semibold text-[#181715]">{title}</h2>
-      <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#5C5852]">{description}</p>
+      <h2 className="mt-3.5 text-[15px] font-semibold text-[#181715]">{title}</h2>
+      <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-[#5C5852]">{description}</p>
 
       {(action || secondaryAction) && (
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2">

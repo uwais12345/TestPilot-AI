@@ -243,21 +243,21 @@ export function CodeViewerPanel({
   if (!activeProject) {
     return (
       <main className="flex flex-1 flex-col items-center justify-center bg-[#FFFFFF] p-8 text-center">
-        <div className="max-w-md rounded-[8px] border border-[#E4DED7] bg-[#FAF8F5] p-6 shadow-card">
-          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] text-[#A34E2C]">
+        <div className="max-w-md rounded-[8px] border border-[#EAE6DF] bg-[#FAF9F7] p-6 shadow-card">
+          <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF] text-[#B84A24]">
             <Code2 className="h-5 w-5" />
           </div>
-          <h2 className="text-[16px] font-semibold text-[#242424]">No Active Project</h2>
-          <p className="mt-1.5 text-[13px] text-[#686868]">
+          <h2 className="text-[16px] font-semibold text-[#181715]">No Active Project</h2>
+          <p className="mt-1.5 text-[13px] text-[#5C5852]">
             Import a Python archive, GitHub repository, or load the built-in{" "}
-            <strong className="font-semibold text-[#242424]">Buggy Store</strong> demo to inspect
+            <strong className="font-semibold text-[#181715]">Buggy Store</strong> demo to inspect
             source files in read-only mode.
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
               onClick={onLoadDemo}
-              className="flex items-center gap-1.5 rounded-[6px] bg-[#A34E2C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#8D4023]"
+              className="flex items-center gap-1.5 rounded-[6px] bg-[#B84A24] px-4 py-2 text-xs font-semibold text-white hover:bg-[#9C3C1B]"
             >
               <Play className="h-3.5 w-3.5" />
               Load Demo Project
@@ -265,9 +265,9 @@ export function CodeViewerPanel({
             <button
               type="button"
               onClick={onOpenImportModal}
-              className="flex items-center gap-1.5 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#242424] hover:bg-[#F4F1ED]"
+              className="flex items-center gap-1.5 rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#181715] hover:bg-[#F4F2EE]"
             >
-              <FolderUp className="h-3.5 w-3.5 text-[#A34E2C]" />
+              <FolderUp className="h-3.5 w-3.5 text-[#B84A24]" />
               Import Project
             </button>
           </div>
@@ -279,12 +279,12 @@ export function CodeViewerPanel({
   if (isLoadingFile) {
     return (
       <main className="flex flex-1 flex-col gap-3 bg-[#FFFFFF] p-4">
-        <div className="h-6 w-48 animate-pulse rounded bg-[#F4F1ED]" />
+        <div className="h-6 w-48 animate-pulse rounded bg-[#F4F2EE]" />
         <div className="space-y-2">
           {Array.from({ length: 12 }).map((_, i) => (
             <div
               key={i}
-              className="h-4 animate-pulse rounded bg-[#FAF8F5]"
+              className="h-4 animate-pulse rounded bg-[#FAF9F7]"
               style={{ width: `${55 + ((i * 13) % 40)}%` }}
             />
           ))}
@@ -295,9 +295,9 @@ export function CodeViewerPanel({
 
   if (!sourceFile) {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center bg-[#FFFFFF] p-6 text-center text-[#686868]">
-        <FileCode2 className="mb-2 h-7 w-7 text-[#686868]" />
-        <p className="text-sm font-medium text-[#242424]">Select a source file</p>
+      <main className="flex flex-1 flex-col items-center justify-center bg-[#FFFFFF] p-6 text-center text-[#5C5852]">
+        <FileCode2 className="mb-2 h-7 w-7 text-[#5C5852]" />
+        <p className="text-sm font-medium text-[#181715]">Select a source file</p>
         <p className="mt-1 text-xs">Choose a file in Explorer or click any finding to inspect its line.</p>
       </main>
     );
@@ -308,7 +308,7 @@ export function CodeViewerPanel({
   return (
     <main className="flex min-w-0 flex-1 flex-col bg-[#FFFFFF]">
       {/* File Tabs Bar */}
-      <div className="flex shrink-0 items-center justify-between border-b border-[#E4DED7] bg-[#FAF8F5]">
+      <div className="flex shrink-0 items-center justify-between border-b border-[#EAE6DF] bg-[#FAF9F7]">
         <div className="flex min-w-0 flex-1 items-center overflow-x-auto">
           {(openTabs.length > 0 ? openTabs : [sourceFile.file_path]).map((tabPath) => {
             const active = tabPath === sourceFile.file_path;
@@ -317,10 +317,10 @@ export function CodeViewerPanel({
             return (
               <div
                 key={tabPath}
-                className={`group flex shrink-0 items-center gap-1.5 border-r border-[#E4DED7] px-3 py-1.5 text-xs transition-colors ${
+                className={`group flex shrink-0 items-center gap-1.5 border-r border-[#EAE6DF] px-3 py-1.5 text-xs transition-colors ${
                   active
-                    ? "border-t-2 border-t-[#A34E2C] bg-[#FFFFFF] font-medium text-[#242424]"
-                    : "border-t-2 border-t-transparent bg-[#FAF8F5] text-[#686868] hover:bg-[#F4F1ED]"
+                    ? "border-t-2 border-t-[#B84A24] bg-[#FFFFFF] font-medium text-[#181715]"
+                    : "border-t-2 border-t-transparent bg-[#FAF9F7] text-[#5C5852] hover:bg-[#F4F2EE]"
                 }`}
               >
                 <button
@@ -331,13 +331,13 @@ export function CodeViewerPanel({
                 >
                   <FileCode2
                     className={`h-3.5 w-3.5 shrink-0 ${
-                      tabPath.endsWith(".py") ? "text-[#0369A1]" : "text-[#686868]"
+                      tabPath.endsWith(".py") ? "text-[#0369A1]" : "text-[#5C5852]"
                     }`}
                   />
                   <span>{fileName}</span>
                 </button>
                 {tabFindings > 0 && (
-                  <span className="rounded border border-[#FED7AA] bg-[#FFF7ED] px-1 text-[9.5px] font-semibold text-[#A66B12]">
+                  <span className="rounded border border-[#FED7AA] bg-[#FFF7ED] px-1 text-[9.5px] font-semibold text-[#B54708]">
                     {tabFindings}
                   </span>
                 )}
@@ -346,7 +346,7 @@ export function CodeViewerPanel({
                     type="button"
                     onClick={() => onCloseTab(tabPath)}
                     aria-label={`Close ${fileName}`}
-                    className="rounded p-0.5 text-[#686868] opacity-75 hover:bg-[#E4DED7] hover:text-[#242424] hover:opacity-100"
+                    className="rounded p-0.5 text-[#5C5852] opacity-75 hover:bg-[#EAE6DF] hover:text-[#181715] hover:opacity-100"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -363,8 +363,8 @@ export function CodeViewerPanel({
             title={wrapLines ? "Disable word wrap" : "Enable word wrap"}
             className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${
               wrapLines
-                ? "bg-[#F4F1ED] font-semibold text-[#A34E2C]"
-                : "text-[#686868] hover:bg-[#F4F1ED] hover:text-[#242424]"
+                ? "bg-[#F4F2EE] font-semibold text-[#B84A24]"
+                : "text-[#5C5852] hover:bg-[#F4F2EE] hover:text-[#181715]"
             }`}
           >
             <WrapText className="h-3 w-3" />
@@ -376,8 +376,8 @@ export function CodeViewerPanel({
             title="Find in file"
             className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${
               findOpen
-                ? "bg-[#F4F1ED] font-semibold text-[#A34E2C]"
-                : "text-[#686868] hover:bg-[#F4F1ED] hover:text-[#242424]"
+                ? "bg-[#F4F2EE] font-semibold text-[#B84A24]"
+                : "text-[#5C5852] hover:bg-[#F4F2EE] hover:text-[#181715]"
             }`}
           >
             <Search className="h-3 w-3" />
@@ -387,12 +387,12 @@ export function CodeViewerPanel({
             type="button"
             onClick={() => void handleCopySource()}
             title="Copy source code"
-            className="flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-[#686868] transition-colors hover:bg-[#F4F1ED] hover:text-[#242424]"
+            className="flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-[#5C5852] transition-colors hover:bg-[#F4F2EE] hover:text-[#181715]"
           >
             {copiedSource ? (
               <>
-                <Check className="h-3 w-3 text-[#237A45]" />
-                <span className="text-[#237A45]">Copied</span>
+                <Check className="h-3 w-3 text-[#15803D]" />
+                <span className="text-[#15803D]">Copied</span>
               </>
             ) : (
               <>
@@ -405,32 +405,32 @@ export function CodeViewerPanel({
       </div>
 
       {/* Breadcrumbs + Read-Only Indicator */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#E4DED7] bg-[#FFFFFF] px-3 py-1 text-[11px]">
-        <div className="flex min-w-0 items-center gap-1 font-mono text-[#686868]">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#EAE6DF] bg-[#FFFFFF] px-3 py-1 text-[11px]">
+        <div className="flex min-w-0 items-center gap-1 font-mono text-[#5C5852]">
           {pathSegments.map((seg, i) => (
             <span key={`${seg}-${i}`} className="flex items-center gap-1">
               {i > 0 && <ChevronRight className="h-3 w-3" />}
-              <span className={i === pathSegments.length - 1 ? "font-semibold text-[#242424]" : ""}>
+              <span className={i === pathSegments.length - 1 ? "font-semibold text-[#181715]" : ""}>
                 {seg}
               </span>
             </span>
           ))}
         </div>
 
-        <div className="flex items-center gap-3 text-[#686868]">
+        <div className="flex items-center gap-3 text-[#5C5852]">
           <span>{sourceFile.line_count} lines</span>
           <span className="uppercase">{sourceFile.language}</span>
-          <span className="flex items-center gap-1 rounded border border-[#E4DED7] bg-[#FAF8F5] px-1.5 py-0.5 text-[10px] font-medium">
-            <Lock className="h-2.5 w-2.5 text-[#A34E2C]" />
+          <span className="flex items-center gap-1 rounded border border-[#EAE6DF] bg-[#FAF9F7] px-1.5 py-0.5 text-[10px] font-medium">
+            <Lock className="h-2.5 w-2.5 text-[#B84A24]" />
             Read-only
           </span>
         </div>
       </div>
 
       {findOpen && (
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#E4DED7] bg-[#FAF8F5] px-3 py-1.5 text-xs">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#EAE6DF] bg-[#FAF9F7] px-3 py-1.5 text-xs">
           <div className="flex items-center gap-2">
-            <Search className="h-3.5 w-3.5 text-[#686868]" />
+            <Search className="h-3.5 w-3.5 text-[#5C5852]" />
             <input
               type="text"
               value={findQuery}
@@ -440,9 +440,9 @@ export function CodeViewerPanel({
               }}
               placeholder="Find text in file..."
               autoFocus
-              className="w-56 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-2 py-1 font-mono text-[11.5px] text-[#242424] focus:border-[#A34E2C] focus:outline-none"
+              className="w-56 rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF] px-2 py-1 font-mono text-[11.5px] text-[#181715] focus:border-[#B84A24] focus:outline-none"
             />
-            <span className="text-[11px] text-[#686868]">
+            <span className="text-[11px] text-[#5C5852]">
               {findQuery.trim()
                 ? matchingLineNumbers.length > 0
                   ? `${(activeMatchIdx % matchingLineNumbers.length) + 1} of ${matchingLineNumbers.length}`
@@ -459,7 +459,7 @@ export function CodeViewerPanel({
                     )
                   }
                   aria-label="Previous match"
-                  className="rounded p-1 text-[#686868] hover:bg-[#E4DED7] hover:text-[#242424]"
+                  className="rounded p-1 text-[#5C5852] hover:bg-[#EAE6DF] hover:text-[#181715]"
                 >
                   <ChevronUp className="h-3.5 w-3.5" />
                 </button>
@@ -467,7 +467,7 @@ export function CodeViewerPanel({
                   type="button"
                   onClick={() => setActiveMatchIdx((i) => (i + 1) % matchingLineNumbers.length)}
                   aria-label="Next match"
-                  className="rounded p-1 text-[#686868] hover:bg-[#E4DED7] hover:text-[#242424]"
+                  className="rounded p-1 text-[#5C5852] hover:bg-[#EAE6DF] hover:text-[#181715]"
                 >
                   <ChevronDown className="h-3.5 w-3.5" />
                 </button>
@@ -480,7 +480,7 @@ export function CodeViewerPanel({
               setFindOpen(false);
               setFindQuery("");
             }}
-            className="rounded p-1 text-[#686868] hover:bg-[#E4DED7] hover:text-[#242424]"
+            className="rounded p-1 text-[#5C5852] hover:bg-[#EAE6DF] hover:text-[#181715]"
             aria-label="Close find"
           >
             <X className="h-3.5 w-3.5" />
@@ -489,16 +489,16 @@ export function CodeViewerPanel({
       )}
 
       {activeHighlight && activeHighlight.file_path === sourceFile.file_path && (
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#E4DED7] bg-[#F4F1ED] px-3 py-1.5 text-xs">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#EAE6DF] bg-[#F4F2EE] px-3 py-1.5 text-xs">
           <div className="flex min-w-0 items-center gap-2">
-            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#A34E2C]" />
-            <span className="font-mono font-semibold text-[#A34E2C]">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#B84A24]" />
+            <span className="font-mono font-semibold text-[#B84A24]">
               L{activeHighlight.line_number}
               {activeHighlight.end_line && activeHighlight.end_line !== activeHighlight.line_number
                 ? `–${activeHighlight.end_line}`
                 : ""}
             </span>
-            <span className="truncate font-medium text-[#242424]">
+            <span className="truncate font-medium text-[#181715]">
               {selectedAiFinding
                 ? `[AI · ${selectedAiFinding.issue_type}] ${selectedAiFinding.title}`
                 : selectedFinding?.title}
@@ -546,20 +546,20 @@ export function CodeViewerPanel({
             const tokens =
               sourceFile.language === "python"
                 ? tokenizePythonLine(line)
-                : [{ text: line, className: "text-[#242424]" }];
+                : [{ text: line, className: "text-[#181715]" }];
 
             const leadingSpaces = line.length - line.trimStart().length;
             const indentGuides = Math.floor(leadingSpaces / 4);
 
             let rowBg = "";
             if (isSelectedLine) {
-              rowBg = "bg-[#F4F1ED] ring-1 ring-inset ring-[#A34E2C]/45";
+              rowBg = "bg-[#F4F2EE] ring-1 ring-inset ring-[#B84A24]/45";
             } else if (hasCriticalOrHigh) {
               rowBg = "bg-[#FEF2F2]";
             } else if (hasMediumOrLow) {
               rowBg = "bg-[#FFFBEB]";
             } else if (isFindMatch) {
-              rowBg = "bg-[#F4F1ED]";
+              rowBg = "bg-[#F4F2EE]";
             }
 
             return (
@@ -569,7 +569,7 @@ export function CodeViewerPanel({
                   if (el) lineRefs.current.set(lineNumber, el);
                   else lineRefs.current.delete(lineNumber);
                 }}
-                className={`group flex min-w-full items-stretch px-2 transition-colors hover:bg-[#FAF8F5] ${rowBg}`}
+                className={`group flex min-w-full items-stretch px-2 transition-colors hover:bg-[#FAF9F7] ${rowBg}`}
               >
                 <div className="flex w-5 shrink-0 items-center justify-center">
                   {lineFindings.length > 0 ? (
@@ -584,14 +584,14 @@ export function CodeViewerPanel({
                   ) : lineAiFindings.length > 0 ? (
                     <span
                       title={`AI finding: ${lineAiFindings[0].title}`}
-                      className="h-2.5 w-2.5 rounded-full bg-[#A34E2C] ring-2 ring-[#E4DED7]"
+                      className="h-2.5 w-2.5 rounded-full bg-[#B84A24] ring-2 ring-[#EAE6DF]"
                     />
                   ) : null}
                 </div>
 
                 <span
                   className={`w-10 shrink-0 select-none pr-2 text-right font-mono text-[12px] ${
-                    isSelectedLine ? "font-semibold text-[#A34E2C]" : "text-[#686868]"
+                    isSelectedLine ? "font-semibold text-[#B84A24]" : "text-[#5C5852]"
                   }`}
                 >
                   {lineNumber}
@@ -603,7 +603,7 @@ export function CodeViewerPanel({
                       type="button"
                       onClick={() => toggleFold(lineNumber)}
                       title={isFolded ? "Expand block" : "Collapse block"}
-                      className="rounded text-[#686868] opacity-70 hover:bg-[#E4DED7] hover:text-[#242424] group-hover:opacity-100"
+                      className="rounded text-[#5C5852] opacity-70 hover:bg-[#EAE6DF] hover:text-[#181715] group-hover:opacity-100"
                     >
                       {isFolded ? (
                         <ChevronRight className="h-3 w-3" />
@@ -626,7 +626,7 @@ export function CodeViewerPanel({
                         key={gIdx}
                         aria-hidden="true"
                         style={{ left: `${gIdx * 4}ch` }}
-                        className="pointer-events-none absolute top-0 bottom-0 border-l border-[#E4DED7]"
+                        className="pointer-events-none absolute top-0 bottom-0 border-l border-[#EAE6DF]"
                       />
                     ))}
                   {line.length === 0 ? (
@@ -642,7 +642,7 @@ export function CodeViewerPanel({
                     <button
                       type="button"
                       onClick={() => toggleFold(lineNumber)}
-                      className="ml-2 rounded border border-[#E4DED7] bg-[#FAF8F5] px-1.5 py-0 font-sans text-[10.5px] text-[#686868] hover:bg-[#F4F1ED]"
+                      className="ml-2 rounded border border-[#EAE6DF] bg-[#FAF9F7] px-1.5 py-0 font-sans text-[10.5px] text-[#5C5852] hover:bg-[#F4F2EE]"
                     >
                       ... ({foldRegion.endLine - foldRegion.startLine} lines)
                     </button>

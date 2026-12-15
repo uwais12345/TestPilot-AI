@@ -7,7 +7,6 @@ import {
   MetricCard,
   PageContainer,
   PageHeader,
-  ResponsiveGrid,
   SectionCard,
 } from "./layout";
 
@@ -84,45 +83,43 @@ export function LearningMemoryScreen({
         />
       }
     >
-      <SectionCard flush>
-        <ResponsiveGrid cols={5} divided>
-          <MetricCard
-            label="Global Patterns"
-            value={learningStats ? learningStats.total_verified_patterns : "—"}
-            supporting={learningStats ? "SQLite verified index" : "Unavailable"}
-          />
-          <MetricCard
-            label="Latest Scan Hits"
-            value={learningStats ? learningStats.patterns_retrieved_in_latest_analysis : "—"}
-            tone="accent"
-            supporting={learningStats ? "Matched active analysis" : "Unavailable"}
-          />
-          <MetricCard
-            label="Global Reuses"
-            value={learningStats ? learningStats.total_pattern_reuses : "—"}
-            tone="success"
-            supporting={learningStats ? "Total prompt retrievals" : "Unavailable"}
-          />
-          <MetricCard
-            label="Rejected Fixes"
-            value={learningStats ? learningStats.rejected_correction_count : "—"}
-            tone="danger"
-            supporting={learningStats ? "Excluded from hints" : "Unavailable"}
-          />
-          <MetricCard
-            label="Index Status"
-            value={
-              learningStats
-                ? learningStats.total_verified_patterns > 0
-                  ? "Active"
-                  : "Empty"
-                : "—"
-            }
-            supporting={learningStats ? "TF-IDF cosine memory" : "Unavailable"}
-            className="col-span-2 sm:col-span-1"
-          />
-        </ResponsiveGrid>
-      </SectionCard>
+      <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-b border-[#EAE6DF] pb-5 sm:grid-cols-3 lg:grid-cols-5 lg:gap-8">
+        <MetricCard
+          label="Global Patterns"
+          value={learningStats ? learningStats.total_verified_patterns : "—"}
+          supporting={learningStats ? "SQLite verified index" : "Unavailable"}
+        />
+        <MetricCard
+          label="Latest Scan Hits"
+          value={learningStats ? learningStats.patterns_retrieved_in_latest_analysis : "—"}
+          tone="accent"
+          supporting={learningStats ? "Matched active analysis" : "Unavailable"}
+        />
+        <MetricCard
+          label="Global Reuses"
+          value={learningStats ? learningStats.total_pattern_reuses : "—"}
+          tone="success"
+          supporting={learningStats ? "Total prompt retrievals" : "Unavailable"}
+        />
+        <MetricCard
+          label="Rejected Fixes"
+          value={learningStats ? learningStats.rejected_correction_count : "—"}
+          tone="danger"
+          supporting={learningStats ? "Excluded from hints" : "Unavailable"}
+        />
+        <MetricCard
+          label="Index Status"
+          value={
+            learningStats
+              ? learningStats.total_verified_patterns > 0
+                ? "Active"
+                : "Empty"
+              : "—"
+          }
+          supporting={learningStats ? "TF-IDF cosine memory" : "Unavailable"}
+          className="col-span-2 sm:col-span-1"
+        />
+      </div>
 
       {showGlobalTechDetails && (
         <SectionCard
@@ -301,14 +298,14 @@ export function LearningMemoryScreen({
                         </div>
                       </div>
 
-                      <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-                        <div className="rounded-[6px] border border-[#EFECE7] bg-[#FAF9F7] p-3">
+                      <div className="mt-3.5 grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <div className="border-l-2 border-[#EAE6DF] pl-3.5">
                           <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#857F77]">
                             Root Cause
                           </div>
                           <p className="mt-1 leading-relaxed text-[#181715]">{pat.root_cause}</p>
                         </div>
-                        <div className="rounded-[6px] border border-[#BBF7D0] bg-[#F0FDF4]/60 p-3">
+                        <div className="border-l-2 border-[#15803D] pl-3.5">
                           <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#15803D]">
                             Correction Strategy
                           </div>
@@ -335,7 +332,7 @@ export function LearningMemoryScreen({
                       </div>
 
                       {techOpen && (
-                        <div className="mt-2 rounded-[6px] border border-[#EFECE7] bg-[#FAF9F7] px-3 py-2 font-mono text-[10.5px] text-[#5C5852] space-y-1">
+                        <div className="mt-2.5 border-l-2 border-[#EAE6DF] pl-3 font-mono text-[10.5px] text-[#5C5852] space-y-1">
                           <div className="break-all">Fingerprint: {pat.fingerprint}</div>
                           <div>Verification Record ID: {pat.verification_id ?? "N/A"}</div>
                         </div>

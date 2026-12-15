@@ -71,17 +71,17 @@ function TreeNodeItem({
           type="button"
           onClick={() => setExpanded((v) => !v)}
           style={{ paddingLeft: `${depth * 12 + 8}px` }}
-          className="flex w-full items-center gap-1.5 py-1 pr-2 text-left text-xs text-[#242424] transition-colors hover:bg-[#FAF8F5]"
+          className="flex w-full items-center gap-1.5 py-1 pr-2 text-left text-xs text-[#181715] transition-colors hover:bg-[#FAF9F7]"
         >
           {isExpanded ? (
-            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#686868]" />
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#5C5852]" />
           ) : (
-            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#686868]" />
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#5C5852]" />
           )}
           {isExpanded ? (
-            <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#A34E2C]" />
+            <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#B84A24]" />
           ) : (
-            <Folder className="h-3.5 w-3.5 shrink-0 text-[#A34E2C]" />
+            <Folder className="h-3.5 w-3.5 shrink-0 text-[#B84A24]" />
           )}
           <span className="truncate font-medium">{node.name}</span>
         </button>
@@ -112,20 +112,20 @@ function TreeNodeItem({
       style={{ paddingLeft: `${depth * 12 + 22}px` }}
       className={`flex w-full items-center justify-between gap-2 py-1 pr-2 text-left text-xs transition-colors ${
         isSelected
-          ? "border-r-2 border-[#A34E2C] bg-[#F4F1ED] font-semibold text-[#242424]"
-          : "text-[#242424] hover:bg-[#FAF8F5]"
+          ? "border-r-2 border-[#B84A24] bg-[#F4F2EE] font-semibold text-[#181715]"
+          : "text-[#181715] hover:bg-[#FAF9F7]"
       }`}
     >
       <span className="flex min-w-0 items-center gap-1.5">
         {isPython ? (
           <FileCode2 className="h-3.5 w-3.5 shrink-0 text-[#0369A1]" />
         ) : (
-          <FileText className="h-3.5 w-3.5 shrink-0 text-[#686868]" />
+          <FileText className="h-3.5 w-3.5 shrink-0 text-[#5C5852]" />
         )}
         <span className="truncate font-mono text-[11.5px]">{node.name}</span>
       </span>
       {issueCount > 0 && (
-        <span className="shrink-0 rounded border border-[#FED7AA] bg-[#FFF7ED] px-1.5 py-0.5 text-[10px] font-semibold text-[#A66B12]">
+        <span className="shrink-0 rounded border border-[#FED7AA] bg-[#FFF7ED] px-1.5 py-0.5 text-[10px] font-semibold text-[#B54708]">
           {issueCount}
         </span>
       )}
@@ -179,35 +179,35 @@ export function FileExplorerPanel({
     <aside
       style={fullWidth ? undefined : { width: `${width}px` }}
       className={`flex h-full shrink-0 flex-col bg-[#FFFFFF] ${
-        fullWidth ? "w-full min-w-0" : "border-r border-[#E4DED7]"
+        fullWidth ? "w-full min-w-0" : "border-r border-[#EAE6DF]"
       }`}
     >
-      <div className="border-b border-[#E4DED7] bg-[#FAF8F5] px-3 py-2">
+      <div className="border-b border-[#EAE6DF] bg-[#FAF9F7] px-3 py-2">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#686868]">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#5C5852]">
             Explorer
           </span>
-          <span className="text-[10.5px] font-medium text-[#686868]">
+          <span className="text-[10.5px] font-medium text-[#5C5852]">
             {pythonFiles} py · {totalFiles} files
           </span>
         </div>
 
         <div className="relative mt-1.5">
-          <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#686868]" />
+          <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#5C5852]" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search files..."
             aria-label="Search files"
-            className="w-full rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] py-1 pl-6 pr-6 text-[11.5px] text-[#242424] placeholder:text-[#686868] focus:border-[#A34E2C] focus:outline-none"
+            className="w-full rounded-[6px] border border-[#EAE6DF] bg-[#FFFFFF] py-1 pl-6 pr-6 text-[11.5px] text-[#181715] placeholder:text-[#5C5852] focus:border-[#B84A24] focus:outline-none"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
               aria-label="Clear file search"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#686868] hover:bg-[#F4F1ED] hover:text-[#242424]"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#5C5852] hover:bg-[#F4F2EE] hover:text-[#181715]"
             >
               <X className="h-3 w-3" />
             </button>
@@ -217,11 +217,11 @@ export function FileExplorerPanel({
 
       <div className="min-h-0 flex-1 overflow-y-auto py-1">
         {tree.length === 0 ? (
-          <div className="px-3 py-6 text-center text-xs text-[#686868]">
+          <div className="px-3 py-6 text-center text-xs text-[#5C5852]">
             No project loaded.
           </div>
         ) : filteredTree.length === 0 ? (
-          <div className="px-3 py-6 text-center text-xs text-[#686868]">
+          <div className="px-3 py-6 text-center text-xs text-[#5C5852]">
             No files match "{searchQuery}".
           </div>
         ) : (
@@ -239,30 +239,30 @@ export function FileExplorerPanel({
         )}
       </div>
 
-      <div className="border-t border-[#E4DED7] bg-[#FAF8F5]">
+      <div className="border-t border-[#EAE6DF] bg-[#FAF9F7]">
         <button
           type="button"
           onClick={() => setDepsExpanded((v) => !v)}
-          className="flex w-full items-center justify-between px-3 py-2 text-left transition-colors hover:bg-[#F4F1ED]"
+          className="flex w-full items-center justify-between px-3 py-2 text-left transition-colors hover:bg-[#F4F2EE]"
         >
-          <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#686868]">
+          <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#5C5852]">
             {depsExpanded ? (
               <ChevronDown className="h-3.5 w-3.5" />
             ) : (
               <ChevronRight className="h-3.5 w-3.5" />
             )}
-            <Package className="h-3.5 w-3.5 text-[#A34E2C]" />
+            <Package className="h-3.5 w-3.5 text-[#B84A24]" />
             Dependencies
           </span>
-          <span className="rounded border border-[#E4DED7] bg-[#FFFFFF] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#242424]">
+          <span className="rounded border border-[#EAE6DF] bg-[#FFFFFF] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#181715]">
             {dependencies.length}
           </span>
         </button>
 
         {depsExpanded && (
-          <div className="max-h-40 overflow-y-auto border-t border-[#E4DED7] bg-[#FFFFFF] px-3 py-2">
+          <div className="max-h-40 overflow-y-auto border-t border-[#EAE6DF] bg-[#FFFFFF] px-3 py-2">
             {dependencies.length === 0 ? (
-              <p className="text-[11px] text-[#686868]">
+              <p className="text-[11px] text-[#5C5852]">
                 Run static analysis to inspect dependencies.
               </p>
             ) : (
@@ -275,7 +275,7 @@ export function FileExplorerPanel({
                   );
                   return (
                     <div key={cat}>
-                      <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[#686868]">
+                      <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[#5C5852]">
                         {cat} ({unique.length})
                       </div>
                       <div className="flex flex-wrap gap-1">
@@ -285,10 +285,10 @@ export function FileExplorerPanel({
                             title={`${dep.source}${dep.spec ? ` (${dep.spec})` : ""}`}
                             className={`rounded border px-1.5 py-0.5 font-mono text-[10.5px] ${
                               cat === "external" || cat === "declared"
-                                ? "border-[#C7DEC7] bg-[#F0F9F2] text-[#237A45]"
+                                ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
                                 : cat === "internal"
                                   ? "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]"
-                                  : "border-[#E4DED7] bg-[#F4F1ED] text-[#686868]"
+                                  : "border-[#EAE6DF] bg-[#F4F2EE] text-[#5C5852]"
                             }`}
                           >
                             {dep.name}

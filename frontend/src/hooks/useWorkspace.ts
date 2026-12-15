@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "../services/api";
+import { api, ApiRateLimitError } from "../services/api";
 import type {
   AIAnalysisRunResponse,
   AIFinding,
@@ -79,6 +79,7 @@ export function useWorkspace() {
 
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [aiRateLimitedUntil, setAiRateLimitedUntil] = useState<number | null>(null);
 
   const inFlightLocks = useRef<Set<string>>(new Set());
   const activeProjectIdRef = useRef<string | null>(null);
@@ -87,6 +88,24 @@ export function useWorkspace() {
   useEffect(() => {
     activeProjectIdRef.current = activeProject?.id ?? null;
   }, [activeProject]);
+
+  useEffect(() => {
+    if (!aiRateLimitedUntil) return;
+    const ms = Math.max(0, aiRateLimitedUntil - Date.now());
+    if (ms === 0) {
+      setAiRateLimitedUntil(null);
+      return;
+    }
+    const t = window.setTimeout(() => setAiRateLimitedUntil(null), ms);
+    return () => window.clearTimeout(t);
+  }, [aiRateLimitedUntil]);
+
+  const handleRequestError = useCallback((err: unknown, fallback: string) => {
+    if (err instanceof ApiRateLimitError) {
+      setAiRateLimitedUntil(Date.now() + err.retryAfterSeconds * 1000);
+    }
+    setError(err instanceof Error ? err.message : fallback);
+  }, []);
 
   const notifySuccess = useCallback((msg: string) => {
     setSuccessMessage(msg);
@@ -467,6 +486,7 @@ export function useWorkspace() {
     setError(null);
     try {
       const result = await api.runAiAnalysis(targetProjectId, sourceSharingConsent);
+      setAiRateLimitedUntil(null);
       await refreshLearning();
       await syncProjectsList();
       if (activeProjectIdRef.current !== targetProjectId) return;
@@ -482,13 +502,13 @@ export function useWorkspace() {
       notifySuccess(`AI analysis completed (${result.findings.length} findings).`);
     } catch (err) {
       if (activeProjectIdRef.current === targetProjectId) {
-        setError(err instanceof Error ? err.message : "Groq AI analysis failed.");
+        handleRequestError(err, "Groq AI analysis failed.");
       }
     } finally {
       inFlightLocks.current.delete("ai");
       setIsAiAnalyzing(false);
     }
-  }, [activeProject, notifySuccess, openFile, refreshLearning, refreshQualityReport]);
+  }, [activeProject, handleRequestError, notifySuccess, openFile, refreshLearning, refreshQualityReport, syncProjectsList]);
 
   const handleGenerateTests = useCallback(
     async (targetFile?: string | null) => {
@@ -506,7 +526,7 @@ export function useWorkspace() {
         notifySuccess(`Generated ${created.total_tests} Pytest suite(s).`);
       } catch (err) {
         if (activeProjectIdRef.current === targetProjectId) {
-          setError(err instanceof Error ? err.message : "Pytest generation failed.");
+          handleRequestError(err, "Pytest generation failed.");
         }
       } finally {
         inFlightLocks.current.delete("gentests");
@@ -560,10 +580,11 @@ export function useWorkspace() {
       setError(null);
       try {
         const res = await api.debugTestRun(runId, sourceSharingConsent, testResultId);
+        setAiRateLimitedUntil(null);
         setDebugAnalysis(res);
         notifySuccess(`Generated ${res.proposals.length} debugging fix proposal(s).`);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "AI failure debugging failed.");
+        handleRequestError(err, "AI failure debugging failed.");
       } finally {
         inFlightLocks.current.delete("debug");
         setIsDebugging(false);
@@ -688,6 +709,7 @@ export function useWorkspace() {
     isLoadingFile,
     error,
     setError,
+    aiRateLimitedUntil,
     successMessage,
     setSuccessMessage,
     loadProjectWorkspace,

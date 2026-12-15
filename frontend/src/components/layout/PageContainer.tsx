@@ -25,15 +25,15 @@ export function PageContainer({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#FAF9F7] print:overflow-visible print:bg-white">
       {header && (
-        <div className="no-print shrink-0 border-b border-[#E6E2DC] bg-[#FFFFFF]">
+        <div className="no-print shrink-0">
           <div className={`${TOKENS.layout.container} ${TOKENS.layout.pagePadX} ${TOKENS.layout.headerPadY}`}>
-            {header}
+            <div className="border-b border-[#EAE6DF] pb-4">{header}</div>
           </div>
         </div>
       )}
 
       {notices && (
-        <div className="no-print shrink-0 pt-3 empty:hidden">
+        <div className="no-print shrink-0 pt-2 empty:hidden">
           <div className={`${TOKENS.layout.container} ${TOKENS.layout.pagePadX} space-y-2`}>
             {notices}
           </div>
@@ -41,14 +41,14 @@ export function PageContainer({
       )}
 
       {fullHeight ? (
-        <div className={`min-h-0 flex-1 flex flex-col overflow-hidden ${TOKENS.layout.pagePadX} ${TOKENS.layout.pagePadY}`}>
+        <div className={`min-h-0 flex-1 flex flex-col overflow-hidden ${TOKENS.layout.pagePadX} py-4`}>
           <div className={`${TOKENS.layout.container} flex min-h-0 flex-1 flex-col gap-4`}>
             {children}
           </div>
         </div>
       ) : (
         <div
-          className={`min-h-0 flex-1 overflow-y-auto ${TOKENS.layout.pagePadX} ${TOKENS.layout.pagePadY} print:overflow-visible print:p-0`}
+          className={`min-h-0 flex-1 overflow-y-auto ${TOKENS.layout.pagePadX} py-5 print:overflow-visible print:p-0`}
         >
           <div className={`${TOKENS.layout.container} ${TOKENS.layout.sectionGap}`}>
             {children}

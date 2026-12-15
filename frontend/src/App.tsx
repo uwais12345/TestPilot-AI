@@ -94,6 +94,7 @@ export function App() {
     isLoadingFile,
     error,
     setError,
+    aiRateLimitedUntil,
     successMessage,
     setSuccessMessage,
     loadProjectWorkspace,
@@ -274,9 +275,6 @@ export function App() {
             activeSection={activeSection}
             projects={projects}
             activeProject={activeProject}
-            backendStatus={backendStatus}
-            aiStatus={aiStatus}
-            runnerStatus={runnerStatus}
             isImporting={isImporting}
             isAnalyzing={isAnalyzing}
             isAiAnalyzing={isAiAnalyzing}
@@ -312,6 +310,7 @@ export function App() {
             backendStatus={backendStatus}
             aiStatus={aiStatus}
             runnerStatus={runnerStatus}
+            aiRateLimitedUntil={aiRateLimitedUntil}
           />
         }
         metricStrip={
@@ -387,7 +386,7 @@ export function App() {
           {activeSection === "workspace" && activeProject && (
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
               {/* Top Workspace Tab Strip + Tablet/Mobile Context Switchers */}
-              <div className="no-print flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#E6E2DC] bg-[#FFFFFF] px-3 py-1.5">
+              <div className="no-print flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#EAE6DF] bg-[#FFFFFF] px-4 sm:px-6">
                 <div className="flex items-center gap-1 overflow-x-auto">
                   {(
                     [
@@ -404,10 +403,10 @@ export function App() {
                       key={tab.id}
                       type="button"
                       onClick={() => setWorkspaceTab(tab.id)}
-                      className={`shrink-0 rounded-[6px] px-3 py-1.5 text-xs font-medium transition-colors ${
+                      className={`shrink-0 border-b-2 px-3 py-2.5 text-[12.5px] font-medium transition-colors ${
                         workspaceTab === tab.id
-                          ? "bg-[#FDF3EF] font-semibold text-[#B84A24]"
-                          : "text-[#5C5852] hover:bg-[#FAF9F7] hover:text-[#181715]"
+                          ? "border-[#B84A24] font-semibold text-[#181715]"
+                          : "border-transparent text-[#5C5852] hover:text-[#181715]"
                       }`}
                     >
                       {tab.label}
@@ -424,8 +423,8 @@ export function App() {
                       }
                       className={`flex items-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-xs font-medium ${
                         tabletDrawer === "files"
-                          ? "border-[#A34E2C] bg-[#FAF8F5] text-[#A34E2C]"
-                          : "border-[#E4DED7] bg-[#FFFFFF] text-[#242424]"
+                          ? "border-[#B84A24] bg-[#FAF9F7] text-[#B84A24]"
+                          : "border-[#EAE6DF] bg-[#FFFFFF] text-[#181715]"
                       }`}
                     >
                       <FolderTree className="h-3.5 w-3.5" />
@@ -438,8 +437,8 @@ export function App() {
                       }
                       className={`flex items-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-xs font-medium ${
                         tabletDrawer === "inspector"
-                          ? "border-[#A34E2C] bg-[#FAF8F5] text-[#A34E2C]"
-                          : "border-[#E4DED7] bg-[#FFFFFF] text-[#242424]"
+                          ? "border-[#B84A24] bg-[#FAF9F7] text-[#B84A24]"
+                          : "border-[#EAE6DF] bg-[#FFFFFF] text-[#181715]"
                       }`}
                     >
                       <Sparkles className="h-3.5 w-3.5" />
@@ -505,7 +504,7 @@ export function App() {
                       aria-orientation="vertical"
                       aria-label="Resize file explorer"
                       onMouseDown={startHorizontalDrag(explorerWidth, 170, 380, 1, setExplorerWidth)}
-                      className="w-1 shrink-0 cursor-col-resize bg-transparent transition-colors hover:bg-[#A34E2C]/40"
+                      className="w-1 shrink-0 cursor-col-resize bg-transparent transition-colors hover:bg-[#B84A24]/40"
                     />
 
                     <CodeViewerPanel
@@ -529,7 +528,7 @@ export function App() {
                       aria-orientation="vertical"
                       aria-label="Resize findings inspector"
                       onMouseDown={startHorizontalDrag(inspectorWidth, 260, 480, -1, setInspectorWidth)}
-                      className="w-1 shrink-0 cursor-col-resize bg-transparent transition-colors hover:bg-[#A34E2C]/40"
+                      className="w-1 shrink-0 cursor-col-resize bg-transparent transition-colors hover:bg-[#B84A24]/40"
                     />
 
                     <IssuesPanel
@@ -556,7 +555,7 @@ export function App() {
                     aria-orientation="horizontal"
                     aria-label="Resize bottom console"
                     onMouseDown={startVerticalDrag(bottomHeight)}
-                    className="no-print h-1 shrink-0 cursor-row-resize bg-transparent transition-colors hover:bg-[#A34E2C]/40"
+                    className="no-print h-1 shrink-0 cursor-row-resize bg-transparent transition-colors hover:bg-[#B84A24]/40"
                   />
 
                   <BottomPanel
@@ -608,7 +607,7 @@ export function App() {
                     />
 
                     {tabletDrawer === "files" && (
-                      <div className="absolute inset-y-0 left-0 z-30 flex w-72 border-r border-[#E4DED7] bg-[#F4F1ED] shadow-modal">
+                      <div className="absolute inset-y-0 left-0 z-30 flex w-72 border-r border-[#EAE6DF] bg-[#F4F2EE] shadow-modal">
                         <FileExplorerPanel
                           fullWidth
                           tree={filesData?.tree ?? []}
@@ -626,7 +625,7 @@ export function App() {
                     )}
 
                     {tabletDrawer === "inspector" && (
-                      <div className="absolute inset-y-0 right-0 z-30 flex w-80 border-l border-[#E4DED7] bg-[#FFFFFF] shadow-modal">
+                      <div className="absolute inset-y-0 right-0 z-30 flex w-80 border-l border-[#EAE6DF] bg-[#FFFFFF] shadow-modal">
                         <IssuesPanel
                           fullWidth
                           issueMode={issueMode}
