@@ -171,9 +171,3 @@ An independent Playwright and DOM audit refactored all 7 modules into a cohesive
 
 ---
 
-## 11. Post-Audit Release Hardening & Quality Summary (`9dbc245`, `64d8c7c`)
-
-- **Consolidated Buggy Store Quality Benchmark (archived snapshot `docs/archive/FINAL_QUALITY_REPORT.md`):** `29` static findings (`AST: 2`, `Ruff: 11`, `Bandit: 11`, `Quality Engine: 5`) across `7` Python files (`148` code LOC, `19` functions, `13` dependencies), AI logic/maintainability reasoning (`openai/gpt-oss-120b`), Docker sandbox verification on `calculator.py` (`Partially Verified`: baseline `4/12` passing at `32.14%` coverage -> corrected sandbox `7/12` passing at `34.48%` coverage, `0` regressions, original SHA-256 unchanged).
-- **Test-Generation Consent Enforcement (`64d8c7c`):** Enforced explicit `source_sharing_consent` (`HTTP 403` when missing or `false`) on `POST /api/projects/{id}/tests/generate` in both backend validation and frontend `AiConsentModal` flows (`TestRunnerScreen`, `BottomPanel`, `IssuesPanel`, `PipelineModal`).
-- **Baseline vs. Corrected Report Accuracy (`64d8c7c`):** Updated `report_service.build_consolidated_report` so `automated_testing` and `coverage` resolve `baseline_run_id` when a `FixVerification` record exists, preventing temporary corrected sandbox runs from overwriting baseline project metrics.
-- **Latest Final Verification (`64d8c7c`):** Backend regression suite **40 passed, 3 warnings in 11.74s** (`pytest backend\tests -v`); frontend production build (`tsc -b && vite build`, `1612` modules) exited **0** (`7.87s`); link and secret scan confirmed `0` missing links and `0` tracked secrets/runtime artifacts. See [LEARNING_MEMORY_AUDIT_REPORT.md](LEARNING_MEMORY_AUDIT_REPORT.md) for the full self-learning investigation and acceptance test results.
