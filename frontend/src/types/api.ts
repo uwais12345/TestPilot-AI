@@ -193,6 +193,9 @@ export interface GeneratedTestCase {
   target_function: string;
   scenario: string;
   expected_behavior: string;
+  test_type?: "normal" | "boundary" | "invalid_input" | "regression";
+  needs_review?: boolean;
+  behavior_note?: string | null;
 }
 
 export interface GeneratedTest {
@@ -335,7 +338,10 @@ export interface FixVerificationResponse {
   corrected_coverage: number | null;
   coverage_delta: number | null;
   newly_passing_tests: string[];
+  unchanged_passing_tests?: string[];
+  still_failing_tests?: string[];
   regressed_tests: string[];
+  decision_reason?: string | null;
   learning_pattern_id: string | null;
   notes: string[];
   created_at: string;
@@ -367,6 +373,7 @@ export interface LearningStats {
   patterns_retrieved_in_latest_analysis: number;
   similarity_threshold: number;
   retrieval_method: string;
+  threshold_justification?: string;
 }
 
 export interface ConsolidatedQualityReport {

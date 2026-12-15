@@ -49,16 +49,16 @@ export function AiConsentModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2A1A14]/35 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#242424]/40 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="ai-consent-title"
     >
-      <div className="w-full max-w-md rounded-xl border border-[#F0DDD1] bg-[#FFF8F3] shadow-modal">
-        <div className="flex items-center justify-between border-b border-[#F0DDD1] px-4 py-3">
+      <div className="w-full max-w-md rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] shadow-modal">
+        <div className="flex items-center justify-between border-b border-[#E4DED7] px-4 py-3">
           <div className="flex items-center gap-2">
-            <BrainCircuit className="h-4 w-4 text-[#BF5428]" />
-            <h2 id="ai-consent-title" className="text-sm font-semibold text-[#2A1A14]">
+            <BrainCircuit className="h-4 w-4 text-[#A34E2C]" />
+            <h2 id="ai-consent-title" className="text-sm font-semibold text-[#242424]">
               External AI Analysis Consent
             </h2>
           </div>
@@ -66,28 +66,28 @@ export function AiConsentModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded p-1 text-[#756159] hover:bg-[#FCE8DB] hover:text-[#2A1A14]"
+            className="rounded p-1 text-[#686868] hover:bg-[#F4F1ED] hover:text-[#242424]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 p-4 text-xs">
-          <div className="rounded-[8px] border border-[#F0DDD1] bg-[#FFFCF9] p-3 space-y-1">
+          <div className="rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-3 space-y-1">
             <div className="flex justify-between">
-              <span className="text-[#756159]">Project:</span>
-              <span className="font-semibold text-[#2A1A14]">{project.name}</span>
+              <span className="text-[#686868]">Project:</span>
+              <span className="font-semibold text-[#242424]">{project.name}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#756159]">Primary Groq Model:</span>
-              <span className="font-mono text-[#9A4A2A]">
+              <span className="text-[#686868]">Primary Groq Model:</span>
+              <span className="font-mono text-[#A34E2C]">
                 {aiStatus?.primary_model ?? "openai/gpt-oss-120b"}
               </span>
             </div>
           </div>
 
           {!aiConnected && (
-            <div className="rounded-[8px] border border-[#FCA5A5] bg-[#FEE2E2] p-3 text-[#B91C1C]">
+            <div className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] p-3 text-[#B42318]">
               <p className="font-semibold">Groq AI Unavailable</p>
               <p className="mt-0.5 text-[11px]">
                 {aiStatus?.error || "Configure GROQ_API_KEY in backend/.env to enable AI reasoning."}
@@ -95,26 +95,26 @@ export function AiConsentModal({
             </div>
           )}
 
-          <div className="rounded-[8px] border border-[#FCD34D] bg-[#FEF3C7] p-3 text-[11px] text-[#92400E]">
+          <div className="rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] p-3 text-[11px] text-[#A66B12]">
             <div className="flex items-center gap-1.5 font-semibold">
               <ShieldAlert className="h-3.5 w-3.5" />
               Data Sharing &amp; Secret Redaction Notice
             </div>
             <ul className="mt-1 list-disc space-y-0.5 pl-4">
-              <li>Relevant Python source files and static findings will be sent to Groq API.</li>
+              <li>Redacted Python source files and static findings are sent to Groq API.</li>
               <li>Automated secret redaction masks API keys, passwords, and tokens beforehand.</li>
-              <li>Groq model weights are never retrained; your source files remain read-only.</li>
+              <li>Groq model weights are never retrained; original files remain read-only.</li>
             </ul>
           </div>
 
-          <label className="flex cursor-pointer items-start gap-2 rounded-[8px] border border-[#F0DDD1] bg-[#FFF1E8] p-3">
+          <label className="flex cursor-pointer items-start gap-2 rounded-[6px] border border-[#E4DED7] bg-[#F4F1ED] p-3">
             <input
               type="checkbox"
               checked={consentChecked}
               onChange={(e) => setConsentChecked(e.target.checked)}
-              className="mt-0.5 accent-[#BF5428]"
+              className="mt-0.5 accent-[#A34E2C]"
             />
-            <span className="font-medium text-[#2A1A14]">
+            <span className="font-medium text-[#242424]">
               I consent to sending redacted Python source snippets for <strong>{project.name}</strong>{" "}
               to Groq AI for defect and security reasoning.
             </span>
@@ -124,14 +124,14 @@ export function AiConsentModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-[6px] border border-[#F0DDD1] bg-[#FFFCF9] px-3 py-1.5 font-medium text-[#2A1A14] hover:bg-[#FCE8DB]"
+              className="rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-3 py-1.5 font-medium text-[#242424] hover:bg-[#F4F1ED]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!consentChecked || !aiConnected || isAiAnalyzing}
-              className="flex items-center gap-1.5 rounded-[6px] bg-[#BF5428] px-4 py-1.5 font-semibold text-white hover:bg-[#A94420] disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-[6px] bg-[#A34E2C] px-4 py-1.5 font-semibold text-white hover:bg-[#8D4023] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isAiAnalyzing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Start AI Analysis

@@ -13,11 +13,12 @@ Manual code review and static linters alone miss semantic/business-logic bugs, w
 - **Security-Hardened Ingestion:** `.zip` upload (symlink, path traversal, and ZIP-bomb protection), public `https://github.com` shallow clone (`shell=False`, hooks & submodules disabled), and built-in *Buggy Store* demo project.
 - **AST & Dependency Analysis:** Parses Python files via `ast.parse` without execution, classifies `internal`/`stdlib`/`external`/`declared` (`requirements.txt`, `pyproject.toml`) dependencies, isolates syntax errors, and flags placeholder stubs.
 - **Static, Security & Quality Analysis:** Runs Ruff (`--isolated --no-fix`) and Bandit (trusted INI, isolated cache) with strict `ScannerExecutionError` handling, plus cyclomatic complexity, nesting depth, and normalized AST SHA-256 duplicate detection.
-- **Groq AI Defect Reasoning & Pytest Generation:** Uses `openai/gpt-oss-120b` (fallback `openai/gpt-oss-20b`) with Pydantic JSON validation, secret redaction, and AST syntax validation for generated Pytest suites.
+- **Groq AI Defect Reasoning & Behaviour-Driven Pytest Generation:** Uses `openai/gpt-oss-120b` (fallback `openai/gpt-oss-20b`) with Pydantic JSON validation, secret redaction, HTTP `429` `Retry-After` bounded backoff (max 3 retries), per-model `8,000` TPM budget tracking, prompt-injection delimiters, contract-grounded test generation, and AST symbol/duplicate validation.
+- **Smart Analysis Pipeline (`Run Complete Analysis`):** Orchestrates validation, AST parsing, static analysis, consent-gated Groq reasoning, test generation, permission-gated Docker execution, failure debugging, and consolidated reporting with real stage telemetry and failed-stage retry.
 - **Isolated Docker Test Execution & Coverage:** Ephemeral Linux container (`testpilot-runner:py312`, `--network none`, `512m` RAM, `1` CPU, `pids-limit 64`, `--read-only`, `--cap-drop ALL`, `UID 10001`) requiring explicit user permission, producing JUnit XML outcomes and measured source coverage (tests excluded).
-- **AI Debugging & Temporary Sandbox Fix Verification:** Requires explicit source-sharing consent for Groq debugging and separate approval to test unified diffs **only** inside a fresh temporary sandbox copy, preserving SHA-256 integrity of original workspace files.
-- **Persistent Self-Learning Memory:** Uses `scikit-learn` TF-IDF cosine similarity over SQLite-persisted verified patterns (`threshold=0.12`, `top_k=3`) to provide advisory context in future AI analyses (never retraining model weights or retrieving rejected patterns).
-- **Consolidated Quality Report & Export:** Aggregates persisted Phase 1–3 records into the UI **Quality Report** tab with Markdown, JSON, and Print-to-PDF export.
+- **AI Debugging & Temporary Sandbox Fix Verification:** Batches failed tests into compact source-trimmed contexts, requires separate approval to test unified diffs **only** inside a fresh temporary sandbox copy, tracks test identities (`newly_passing`, `unchanged_passing`, `still_failing`, `regressed`), and verifies SHA-256 integrity of original workspace files.
+- **Persistent Self-Learning Memory:** Uses `scikit-learn` TF-IDF cosine similarity over SQLite-persisted verified patterns (`threshold=0.12`, `top_k=3`) to provide advisory context in future AI analyses (excluding rejected and regressive corrections).
+- **Consolidated Quality Report & Export:** Aggregates persisted SQLite records into a 17-section structured report with Markdown, JSON, and white-background Print/PDF export.
 
 ---
 
@@ -165,12 +166,11 @@ npm run build
 ---
 
 ## Verified Demonstration Results (*Buggy Store*)
-- **Application Tests:** `25 passed, 0 failed, 0 skipped` (`pytest backend\tests -v`), `npm run build` passed.
+- **Application Tests:** `32 passed, 0 failed, 0 skipped` (`pytest backend\tests -v`), `npm run build` passed.
 - **Static Analysis:** `29` findings (`AST: 2`, `Ruff: 11`, `Bandit: 11`, `Quality Engine: 5`) across `7` Python files (`148` code LOC).
-- **Groq AI Analysis:** `openai/gpt-oss-120b` identified logical, edge-case, validation, and security defects.
-- **Docker Baseline Run (`62da5cb0`):** `12` executed tests (`5` existing + `7` AI-generated `test_calculator_ai.py`): `4` passed, `8` failed, `32.14%` source coverage.
-- **Temporary Sandbox Fix Verification (`calculator.py::calculate_discount`):** `7` passed, `5` failed (`+3` newly passing, `0` regressions), coverage `32.14%` &rarr; `34.48%`, status `Partially Verified`, SHA-256 original workspace hashes unchanged.
-- **Self-Learning Retrieval:** Stored verified pattern `183b5f92` and retrieved it automatically (`similarity_score=0.2028`) when analyzing a second project (`second_store.zip`).
+- **Groq AI Analysis & Security:** `openai/gpt-oss-120b` prioritized Bandit security findings alongside logic/edge/validation findings; generated AST-valid behaviour-driven `test_calculator_ai.py`.
+- **Docker Sandbox & Fix Verification:** Executed baseline suite (`eb751cb6`, `5/11 passed`, `32.14%` coverage), batched failure debugging (`4` proposals), and verified approved `calculator.py` patch in temporary sandbox (`Partially Verified`, `+1` newly passing, `5` unchanged passing, `0` regressions, SHA-256 original workspace hashes unchanged).
+- **Self-Learning & 17-Section Reporting:** Developer `accepted` feedback persisted in SQLite; Markdown (`17` sections) and JSON quality reports exported cleanly without host paths or secrets.
 
 ---
 

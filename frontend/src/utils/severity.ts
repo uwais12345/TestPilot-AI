@@ -4,46 +4,44 @@ export const SEVERITY_ORDER: SeverityLevel[] = ["Critical", "High", "Medium", "L
 
 export const SEVERITY_STYLES: Record<
   SeverityLevel,
-  { badge: string; dot: string; lineBg: string; border: string }
+  { badge: string; dot: string; border: string }
 > = {
   Critical: {
-    badge: "bg-[#FEE2E2] text-[#B91C1C] border border-[#FECACA]",
-    dot: "bg-[#B91C1C]",
-    lineBg: "bg-[#FEE2E2]/80",
-    border: "border-l-[#B91C1C]",
+    badge: "bg-[#FEF2F2] text-[#B42318] border-[#FECACA]",
+    dot: "bg-[#B42318]",
+    border: "border-[#FECACA]",
   },
   High: {
-    badge: "bg-[#FFEDD5] text-[#B45309] border border-[#FED7AA]",
-    dot: "bg-[#B45309]",
-    lineBg: "bg-[#FFEDD5]/80",
-    border: "border-l-[#B45309]",
+    badge: "bg-[#FFF7ED] text-[#A66B12] border-[#FED7AA]",
+    dot: "bg-[#A66B12]",
+    border: "border-[#FED7AA]",
   },
   Medium: {
-    badge: "bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]",
-    dot: "bg-[#92400E]",
-    lineBg: "bg-[#FEF3C7]/80",
-    border: "border-l-[#92400E]",
+    badge: "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]",
+    dot: "bg-[#A66B12]",
+    border: "border-[#FDE68A]",
   },
   Low: {
-    badge: "bg-[#DBEAFE] text-[#1D4ED8] border border-[#BFDBFE]",
+    badge: "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]",
     dot: "bg-[#1D4ED8]",
-    lineBg: "bg-[#DBEAFE]/70",
-    border: "border-l-[#1D4ED8]",
+    border: "border-[#BFDBFE]",
   },
   Info: {
-    badge: "bg-[#F1F5F9] text-[#475569] border border-[#CBD5E1]",
-    dot: "bg-[#475569]",
-    lineBg: "bg-[#F1F5F9]",
-    border: "border-l-[#475569]",
+    badge: "bg-[#F4F1ED] text-[#686868] border-[#E4DED7]",
+    dot: "bg-[#686868]",
+    border: "border-[#E4DED7]",
   },
 };
 
-export interface TokenSpan {
+export interface SyntaxToken {
   text: string;
   className: string;
 }
 
-const PY_KEYWORDS = new Set([
+const PYTHON_KEYWORDS = new Set([
+  "False",
+  "None",
+  "True",
   "and",
   "as",
   "assert",
@@ -76,89 +74,74 @@ const PY_KEYWORDS = new Set([
   "while",
   "with",
   "yield",
-  "True",
-  "False",
-  "None",
 ]);
 
-const PY_TYPES = new Set([
-  "bool",
-  "bytes",
-  "dict",
-  "float",
-  "int",
-  "list",
-  "set",
-  "str",
-  "tuple",
-  "Optional",
-  "Literal",
-  "Any",
-]);
-
-const PY_BUILTINS = new Set([
+const PYTHON_BUILTINS = new Set([
   "len",
-  "max",
-  "min",
-  "print",
   "range",
   "round",
   "sum",
-  "type",
+  "min",
+  "max",
+  "print",
   "isinstance",
-  "ValueError",
-  "ZeroDivisionError",
-  "NameError",
+  "enumerate",
+  "zip",
+  "sorted",
+  "any",
+  "all",
+  "abs",
+  "open",
 ]);
 
-const TOKEN_RE =
-  /(#.*$)|("""[\s\S]*?"""|'''[\s\S]*?'''|f?"(?:\\.|[^"\\])*"|f?'(?:\\.|[^'\\])*')|(@[A-Za-z_][A-Za-z0-9_.]*)|(\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_][A-Za-z0-9_]*\b)/gm;
+const PYTHON_TYPES = new Set([
+  "str",
+  "int",
+  "float",
+  "bool",
+  "list",
+  "dict",
+  "set",
+  "tuple",
+  "Optional",
+  "Any",
+  "ValueError",
+  "TypeError",
+  "KeyError",
+  "RuntimeError",
+  "ZeroDivisionError",
+  "Exception",
+]);
 
-export function tokenizePythonLine(line: string): TokenSpan[] {
-  if (!line) {
-    return [{ text: " ", className: "" }];
-  }
+const TOKEN_REGEX =
+  /(#.*$|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|@[A-Za-z_][A-Za-z0-9_]*|\b[A-Za-z_][A-Za-z0-9_]*\b|\b\d+(?:\.\d+)?\b|[=+\-*/<>!&|%^~]+|\s+|.)/g;
 
-  const spans: TokenSpan[] = [];
-  let lastIndex = 0;
-  TOKEN_RE.lastIndex = 0;
-
+export function tokenizePythonLine(line: string): SyntaxToken[] {
+  const tokens: SyntaxToken[] = [];
   let match: RegExpExecArray | null;
-  while ((match = TOKEN_RE.exec(line)) !== null) {
-    if (match.index > lastIndex) {
-      spans.push({ text: line.slice(lastIndex, match.index), className: "text-[#44403C]" });
-    }
-    const [full, comment, strLit, decorator, numLit, ident] = match;
-    if (comment) {
-      spans.push({ text: full, className: "text-[#78716C] italic" });
-    } else if (strLit) {
-      spans.push({ text: full, className: "text-[#166534]" });
-    } else if (decorator) {
-      spans.push({ text: full, className: "text-[#B45309]" });
-    } else if (numLit) {
-      spans.push({ text: full, className: "text-[#B45309]" });
-    } else if (ident) {
-      if (PY_KEYWORDS.has(ident)) {
-        spans.push({ text: full, className: "text-[#7C3AED] font-medium" });
-      } else if (PY_TYPES.has(ident)) {
-        spans.push({ text: full, className: "text-[#0369A1]" });
-      } else if (PY_BUILTINS.has(ident)) {
-        spans.push({ text: full, className: "text-[#075985]" });
-      } else {
-        // Check if followed by '(' -> function call/definition highlight
-        const nextChar = line[match.index + full.length];
-        spans.push({
-          text: full,
-          className: nextChar === "(" ? "text-[#075985] font-medium" : "text-[#2A1A14]",
-        });
-      }
-    }
-    lastIndex = match.index + full.length;
-  }
+  TOKEN_REGEX.lastIndex = 0;
 
-  if (lastIndex < line.length) {
-    spans.push({ text: line.slice(lastIndex), className: "text-[#44403C]" });
+  while ((match = TOKEN_REGEX.exec(line)) !== null) {
+    const val = match[0];
+    if (val.startsWith("#")) {
+      tokens.push({ text: val, className: "text-[#686868] italic" });
+    } else if (val.startsWith('"') || val.startsWith("'")) {
+      tokens.push({ text: val, className: "text-[#237A45]" });
+    } else if (val.startsWith("@")) {
+      tokens.push({ text: val, className: "text-[#A66B12]" });
+    } else if (PYTHON_KEYWORDS.has(val)) {
+      tokens.push({ text: val, className: "text-[#6D28D9] font-medium" });
+    } else if (PYTHON_BUILTINS.has(val)) {
+      tokens.push({ text: val, className: "text-[#0369A1]" });
+    } else if (PYTHON_TYPES.has(val)) {
+      tokens.push({ text: val, className: "text-[#0F766E]" });
+    } else if (/^\d/.test(val)) {
+      tokens.push({ text: val, className: "text-[#A66B12]" });
+    } else if (/^[=+\-*/<>!&|%^~]+$/.test(val)) {
+      tokens.push({ text: val, className: "text-[#525252]" });
+    } else {
+      tokens.push({ text: val, className: "text-[#242424]" });
+    }
   }
-
-  return spans;
+  return tokens;
 }

@@ -1,16 +1,16 @@
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
-  BrainCircuit,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   ClipboardCheck,
   Copy,
   FlaskConical,
   GitCompare,
   PanelRightClose,
   PanelRightOpen,
-  ShieldAlert,
 } from "lucide-react";
 import type {
   AIAnalysisRunResponse,
@@ -36,6 +36,7 @@ interface IssuesPanelProps {
   onGenerateTestsForFile: (filePath: string) => void;
   onViewDiffInVerifier: () => void;
   onVerifyFixInVerifier: () => void;
+  width?: number;
 }
 
 const CATEGORIES: Array<"All" | FindingCategory> = [
@@ -62,12 +63,14 @@ export function IssuesPanel({
   onGenerateTestsForFile,
   onViewDiffInVerifier,
   onVerifyFixInVerifier,
+  width = 340,
 }: IssuesPanelProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<"inspector" | "all">("inspector");
   const [severityFilter, setSeverityFilter] = useState<"All" | SeverityLevel>("All");
   const [categoryFilter, setCategoryFilter] = useState<"All" | FindingCategory>("All");
   const [copiedPatchId, setCopiedPatchId] = useState<string | null>(null);
+  const [expandedAllIds, setExpandedAllIds] = useState<Set<string>>(new Set());
 
   const aiFindings = aiAnalysis?.findings ?? [];
 
@@ -107,19 +110,28 @@ export function IssuesPanel({
     }
   };
 
+  const toggleExpandAll = (id: string) => {
+    setExpandedAllIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
   if (collapsed) {
     return (
-      <aside className="flex h-full w-10 shrink-0 flex-col items-center border-l border-[#F0DDD1] bg-[#FFF8F3] py-3">
+      <aside className="flex h-full w-10 shrink-0 flex-col items-center border-l border-[#E4DED7] bg-[#FFFFFF] py-3">
         <button
           type="button"
           onClick={() => setCollapsed(false)}
           title="Expand AI Inspector"
           aria-label="Expand AI Inspector"
-          className="rounded p-1.5 text-[#756159] hover:bg-[#FCE8DB] hover:text-[#2A1A14]"
+          className="rounded p-1.5 text-[#686868] hover:bg-[#F4F1ED] hover:text-[#242424]"
         >
           <PanelRightOpen className="h-4 w-4" />
         </button>
-        <span className="mt-4 [writing-mode:vertical-rl] text-[11px] font-semibold tracking-wider text-[#756159]">
+        <span className="mt-4 [writing-mode:vertical-rl] text-[11px] font-semibold tracking-wider text-[#686868]">
           INSPECTOR ({findings.length + aiFindings.length})
         </span>
       </aside>
@@ -127,32 +139,34 @@ export function IssuesPanel({
   }
 
   return (
-    <aside className="flex h-full w-[340px] shrink-0 flex-col border-l border-[#F0DDD1] bg-[#FFF8F3]">
-      {/* Top Tabs: AI Inspector vs All Findings */}
-      <div className="border-b border-[#F0DDD1] px-3 py-2">
+    <aside
+      style={{ width: `${width}px` }}
+      className="flex h-full shrink-0 flex-col border-l border-[#E4DED7] bg-[#FFFFFF]"
+    >
+      <div className="border-b border-[#E4DED7] bg-[#FAF8F5] px-3 py-2">
         <div className="flex items-center justify-between gap-2">
-          <div className="grid flex-1 grid-cols-2 gap-1 rounded-[6px] bg-[#FFF1E8] p-0.5 border border-[#F0DDD1]">
+          <div className="grid flex-1 grid-cols-2 gap-1 rounded-[6px] border border-[#E4DED7] bg-[#F4F1ED] p-0.5">
             <button
               type="button"
               onClick={() => setInspectorTab("inspector")}
               className={`rounded-[5px] py-1 text-[11px] font-semibold transition-colors ${
                 inspectorTab === "inspector"
-                  ? "bg-[#BF5428] text-white"
-                  : "text-[#756159] hover:text-[#2A1A14]"
+                  ? "bg-[#A34E2C] text-white"
+                  : "text-[#686868] hover:text-[#242424]"
               }`}
             >
-              AI Inspector
+              Inspector
             </button>
             <button
               type="button"
               onClick={() => setInspectorTab("all")}
               className={`rounded-[5px] py-1 text-[11px] font-semibold transition-colors ${
                 inspectorTab === "all"
-                  ? "bg-[#BF5428] text-white"
-                  : "text-[#756159] hover:text-[#2A1A14]"
+                  ? "bg-[#A34E2C] text-white"
+                  : "text-[#686868] hover:text-[#242424]"
               }`}
             >
-              All Findings ({findings.length + aiFindings.length})
+              All ({findings.length + aiFindings.length})
             </button>
           </div>
           <button
@@ -160,49 +174,45 @@ export function IssuesPanel({
             onClick={() => setCollapsed(true)}
             title="Collapse Inspector"
             aria-label="Collapse Inspector"
-            className="rounded p-1 text-[#8A7870] hover:bg-[#FCE8DB] hover:text-[#2A1A14]"
+            className="rounded p-1 text-[#686868] hover:bg-[#F4F1ED] hover:text-[#242424]"
           >
             <PanelRightClose className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Sub-mode switcher: AI vs Static */}
-        <div className="mt-2 grid grid-cols-2 gap-1 rounded-[6px] border border-[#F0DDD1] bg-[#FFFCF9] p-0.5">
+        <div className="mt-2 grid grid-cols-2 gap-1 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] p-0.5">
           <button
             type="button"
             onClick={() => onChangeIssueMode("ai")}
-            className={`flex items-center justify-center gap-1 rounded-[4px] py-1 text-[11px] font-medium transition-colors ${
+            className={`rounded-[4px] py-1 text-[11px] font-medium transition-colors ${
               issueMode === "ai"
-                ? "bg-[#FBE2D0] font-semibold text-[#9A4A2A]"
-                : "text-[#756159] hover:text-[#2A1A14]"
+                ? "bg-[#F4F1ED] font-semibold text-[#A34E2C]"
+                : "text-[#686868] hover:text-[#242424]"
             }`}
           >
-            <BrainCircuit className="h-3 w-3" />
-            AI Findings ({aiFindings.length})
+            AI Hypotheses ({aiFindings.length})
           </button>
           <button
             type="button"
             onClick={() => onChangeIssueMode("static")}
-            className={`flex items-center justify-center gap-1 rounded-[4px] py-1 text-[11px] font-medium transition-colors ${
+            className={`rounded-[4px] py-1 text-[11px] font-medium transition-colors ${
               issueMode === "static"
-                ? "bg-[#FBE2D0] font-semibold text-[#9A4A2A]"
-                : "text-[#756159] hover:text-[#2A1A14]"
+                ? "bg-[#F4F1ED] font-semibold text-[#A34E2C]"
+                : "text-[#686868] hover:text-[#242424]"
             }`}
           >
-            <ShieldAlert className="h-3 w-3" />
-            Static ({findings.length})
+            Static Findings ({findings.length})
           </button>
         </div>
 
-        {/* Severity Filter Pills */}
         <div className="mt-2 flex flex-wrap gap-1">
           <button
             type="button"
             onClick={() => setSeverityFilter("All")}
-            className={`rounded border px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
+            className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${
               severityFilter === "All"
-                ? "border-[#BF5428] bg-[#BF5428] text-white"
-                : "border-[#F0DDD1] bg-[#FFFCF9] text-[#756159] hover:bg-[#FCE8DB]"
+                ? "border-[#A34E2C] bg-[#A34E2C] text-white"
+                : "border-[#E4DED7] bg-[#FFFFFF] text-[#686868] hover:bg-[#F4F1ED]"
             }`}
           >
             All ({totalInMode})
@@ -215,12 +225,12 @@ export function IssuesPanel({
                 key={sev}
                 type="button"
                 onClick={() => setSeverityFilter(sev)}
-                className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
+                className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
                   severityFilter === sev
-                    ? `${style.badge} ring-1 ring-[#BF5428]`
+                    ? `${style.badge} ring-1 ring-[#A34E2C]`
                     : count > 0
                       ? style.badge
-                      : "border-[#F0DDD1] bg-[#FFFCF9] text-[#8A7870]"
+                      : "border-[#E4DED7] bg-[#FFFFFF] text-[#686868]"
                 }`}
               >
                 {sev} ({count})
@@ -235,7 +245,7 @@ export function IssuesPanel({
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value as "All" | FindingCategory)}
               aria-label="Filter static findings by category"
-              className="w-full rounded-[6px] border border-[#F0DDD1] bg-[#FFFCF9] px-2 py-1 text-[11px] text-[#2A1A14] focus:border-[#BF5428] focus:outline-none"
+              className="w-full rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-2 py-1 text-[11px] text-[#242424] focus:border-[#A34E2C] focus:outline-none"
             >
               {CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
@@ -247,20 +257,18 @@ export function IssuesPanel({
         )}
       </div>
 
-      {/* Mode 1: AI Inspector Focus (Selected Finding Detail + Quick Actions) OR Mode 2: All Findings List */}
       {inspectorTab === "inspector" ? (
         <div className="flex min-h-0 flex-1 flex-col">
-          {/* Compact Findings Selector Strip */}
-          <div className="max-h-52 overflow-y-auto border-b border-[#F0DDD1] divide-y divide-[#F0DDD1]">
+          <div className="max-h-52 overflow-y-auto border-b border-[#E4DED7] divide-y divide-[#E4DED7]">
             {issueMode === "static" ? (
               !hasAnalyzed ? (
-                <div className="p-4 text-center text-xs text-[#756159]">
-                  Run <strong className="font-semibold text-[#2A1A14]">Static Scan</strong> to detect
+                <div className="p-4 text-center text-xs text-[#686868]">
+                  Run <strong>Static Scan</strong> or <strong>Complete Analysis</strong> to inspect
                   AST, Ruff, Bandit, and maintainability findings.
                 </div>
               ) : filteredStatic.length === 0 ? (
-                <div className="p-4 text-center text-xs text-[#756159]">
-                  <CheckCircle2 className="mx-auto mb-1 h-4 w-4 text-[#166534]" />
+                <div className="p-4 text-center text-xs text-[#686868]">
+                  <CheckCircle2 className="mx-auto mb-1 h-4 w-4 text-[#237A45]" />
                   No static findings match this filter.
                 </div>
               ) : (
@@ -272,7 +280,7 @@ export function IssuesPanel({
                       type="button"
                       onClick={() => onSelectFinding(f)}
                       className={`block w-full px-3 py-2 text-left transition-colors ${
-                        selected ? "bg-[#FBE2D0]" : "hover:bg-[#FCE8DB]"
+                        selected ? "bg-[#F4F1ED]" : "hover:bg-[#FAF8F5]"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1.5">
@@ -283,14 +291,14 @@ export function IssuesPanel({
                         >
                           {f.severity}
                         </span>
-                        <span className="font-mono text-[10px] text-[#756159]">
+                        <span className="font-mono text-[10px] text-[#686868]">
                           {f.detected_by} · {f.rule_id}
                         </span>
                       </div>
-                      <p className="mt-1 line-clamp-2 text-[12px] font-medium text-[#2A1A14]">
+                      <p className="mt-1 line-clamp-2 text-[12px] font-medium text-[#242424]">
                         {f.title}
                       </p>
-                      <p className="mt-0.5 truncate font-mono text-[10.5px] text-[#756159]">
+                      <p className="mt-0.5 truncate font-mono text-[10.5px] text-[#686868]">
                         {f.file_path}:{f.line_number}
                       </p>
                     </button>
@@ -298,13 +306,11 @@ export function IssuesPanel({
                 })
               )
             ) : !aiAnalysis ? (
-              <div className="p-4 text-center text-xs text-[#756159]">
-                <BrainCircuit className="mx-auto mb-1.5 h-5 w-5 text-[#BF5428]" />
-                Click <strong className="font-semibold text-[#2A1A14]">Run AI Analysis</strong> to
-                detect logic defects and security weaknesses.
+              <div className="p-4 text-center text-xs text-[#686868]">
+                Run <strong>AI Analysis</strong> to surface logic defects and security reasoning.
               </div>
             ) : filteredAi.length === 0 ? (
-              <div className="p-4 text-center text-xs text-[#756159]">
+              <div className="p-4 text-center text-xs text-[#686868]">
                 No AI findings match this severity filter.
               </div>
             ) : (
@@ -316,7 +322,7 @@ export function IssuesPanel({
                     type="button"
                     onClick={() => onSelectAiFinding(f)}
                     className={`block w-full px-3 py-2 text-left transition-colors ${
-                      selected ? "bg-[#FBE2D0]" : "hover:bg-[#FCE8DB]"
+                      selected ? "bg-[#F4F1ED]" : "hover:bg-[#FAF8F5]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1.5">
@@ -327,14 +333,14 @@ export function IssuesPanel({
                       >
                         {f.severity}
                       </span>
-                      <span className="rounded border border-[#F0DDD1] bg-[#FFF1E8] px-1.5 py-0.5 text-[10px] font-medium text-[#9A4A2A]">
+                      <span className="rounded border border-[#E4DED7] bg-[#FAF8F5] px-1.5 py-0.5 text-[10px] font-medium text-[#686868]">
                         {f.issue_type}
                       </span>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-[12px] font-medium text-[#2A1A14]">
+                    <p className="mt-1 line-clamp-2 text-[12px] font-medium text-[#242424]">
                       {f.title}
                     </p>
-                    <p className="mt-0.5 truncate font-mono text-[10.5px] text-[#756159]">
+                    <p className="mt-0.5 truncate font-mono text-[10.5px] text-[#686868]">
                       {f.file_path}:{f.line_number} · {f.confidence} confidence
                     </p>
                   </button>
@@ -343,7 +349,6 @@ export function IssuesPanel({
             )}
           </div>
 
-          {/* Selected Finding Inspector Detail */}
           <div className="min-h-0 flex-1 overflow-y-auto p-3 space-y-3 text-xs">
             {issueMode === "ai" && selectedAiFinding ? (
               <>
@@ -356,18 +361,26 @@ export function IssuesPanel({
                     >
                       {selectedAiFinding.severity}
                     </span>
-                    <span className="rounded border border-[#F0DDD1] bg-[#FFF1E8] px-1.5 py-0.5 text-[10px] font-semibold text-[#9A4A2A]">
+                    <span className="rounded border border-[#E4DED7] bg-[#FAF8F5] px-1.5 py-0.5 text-[10px] font-medium text-[#242424]">
                       {selectedAiFinding.issue_type}
                     </span>
-                    <span className="rounded border border-[#FEF3C7] bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-semibold text-[#92400E]">
-                      Unverified AI Suggestion
+                    <span
+                      className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                        selectedAiFinding.linked_finding_id
+                          ? "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]"
+                          : "border-[#FDE68A] bg-[#FFFBEB] text-[#A66B12]"
+                      }`}
+                    >
+                      {selectedAiFinding.linked_finding_id
+                        ? "Linked to Static Defect"
+                        : "AI Hypothesis (Unverified)"}
                     </span>
                   </div>
-                  <h3 className="mt-1.5 text-[13.5px] font-semibold leading-snug text-[#2A1A14]">
+                  <h3 className="mt-1.5 text-[13.5px] font-semibold leading-snug text-[#242424]">
                     {selectedAiFinding.title}
                   </h3>
-                  <p className="mt-1 font-mono text-[11px] text-[#756159]">
-                    {selectedAiFinding.file_path} · Line {selectedAiFinding.line_number}
+                  <p className="mt-1 font-mono text-[11px] text-[#686868]">
+                    {selectedAiFinding.file_path}:{selectedAiFinding.line_number}
                     {selectedAiFinding.end_line &&
                     selectedAiFinding.end_line !== selectedAiFinding.line_number
                       ? `–${selectedAiFinding.end_line}`
@@ -375,28 +388,28 @@ export function IssuesPanel({
                   </p>
                 </div>
 
-                <div className="rounded-[6px] border border-[#F0DDD1] bg-[#FFFCF9] p-2.5">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#756159]">
+                <div className="rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-2.5">
+                  <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#686868]">
                     Root Cause Explanation
                   </div>
-                  <p className="mt-1 whitespace-pre-wrap text-[12px] leading-relaxed text-[#2A1A14]">
+                  <p className="mt-1 whitespace-pre-wrap text-[12px] leading-relaxed text-[#242424]">
                     {selectedAiFinding.root_cause}
                   </p>
                 </div>
 
-                <div className="rounded-[6px] border border-[#F0DDD1] bg-[#FFFCF9] p-2.5">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#756159]">
+                <div className="rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-2.5">
+                  <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#686868]">
                     Supporting Evidence &amp; Impact
                   </div>
-                  <p className="mt-1 whitespace-pre-wrap text-[12px] leading-relaxed text-[#2A1A14]">
+                  <p className="mt-1 whitespace-pre-wrap text-[12px] leading-relaxed text-[#242424]">
                     {selectedAiFinding.impact}
                   </p>
                 </div>
 
-                <div className="rounded-[6px] border border-[#C7DEC7] bg-[#E8F4E8] p-2.5 text-[#166534]">
+                <div className="rounded-[6px] border border-[#C7DEC7] bg-[#F0F9F2] p-2.5 text-[#237A45]">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10.5px] font-semibold uppercase tracking-wider">
-                      Suggested Correction
+                      Suggested Correction (Advisory)
                     </span>
                     {selectedAiFinding.suggested_patch && (
                       <button
@@ -404,7 +417,7 @@ export function IssuesPanel({
                         onClick={() =>
                           void copyPatch(selectedAiFinding.id, selectedAiFinding.suggested_patch || "")
                         }
-                        className="flex items-center gap-1 rounded border border-[#C7DEC7] bg-white/70 px-1.5 py-0.5 text-[10px] font-medium text-[#166534] hover:bg-white"
+                        className="flex items-center gap-1 rounded border border-[#C7DEC7] bg-white px-1.5 py-0.5 text-[10px] font-medium text-[#237A45] hover:bg-[#FAF8F5]"
                       >
                         {copiedPatchId === selectedAiFinding.id ? (
                           <Check className="h-3 w-3" />
@@ -419,35 +432,34 @@ export function IssuesPanel({
                     {selectedAiFinding.fix_suggestion}
                   </p>
                   {selectedAiFinding.suggested_patch && (
-                    <pre className="mt-2 max-h-40 overflow-x-auto overflow-y-auto rounded border border-[#C7DEC7] bg-[#FFFCF9] p-2 font-mono text-[11px] leading-relaxed text-[#2A1A14]">
+                    <pre className="mt-2 max-h-40 overflow-x-auto overflow-y-auto rounded border border-[#C7DEC7] bg-[#FFFFFF] p-2 font-mono text-[11px] leading-relaxed text-[#242424]">
                       {selectedAiFinding.suggested_patch}
                     </pre>
                   )}
                 </div>
 
-                {/* Actions */}
                 <div className="grid grid-cols-3 gap-1.5 pt-1">
                   <button
                     type="button"
                     onClick={onViewDiffInVerifier}
-                    className="flex items-center justify-center gap-1 rounded-[6px] border border-[#F0DDD1] bg-[#FFFCF9] px-2 py-1.5 text-[11px] font-medium text-[#2A1A14] hover:bg-[#FCE8DB]"
+                    className="flex items-center justify-center gap-1 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-2 py-1.5 text-[11px] font-medium text-[#242424] hover:bg-[#F4F1ED]"
                   >
-                    <GitCompare className="h-3 w-3 text-[#BF5428]" />
+                    <GitCompare className="h-3 w-3 text-[#A34E2C]" />
                     View Diff
                   </button>
                   <button
                     type="button"
                     disabled={isGeneratingTests}
                     onClick={() => onGenerateTestsForFile(selectedAiFinding.file_path)}
-                    className="flex items-center justify-center gap-1 rounded-[6px] border border-[#F0DDD1] bg-[#FFFCF9] px-2 py-1.5 text-[11px] font-medium text-[#2A1A14] hover:bg-[#FCE8DB] disabled:opacity-50"
+                    className="flex items-center justify-center gap-1 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-2 py-1.5 text-[11px] font-medium text-[#242424] hover:bg-[#F4F1ED] disabled:opacity-50"
                   >
-                    <FlaskConical className="h-3 w-3 text-[#BF5428]" />
+                    <FlaskConical className="h-3 w-3 text-[#A34E2C]" />
                     Gen Tests
                   </button>
                   <button
                     type="button"
                     onClick={onVerifyFixInVerifier}
-                    className="flex items-center justify-center gap-1 rounded-[6px] bg-[#BF5428] px-2 py-1.5 text-[11px] font-semibold text-white hover:bg-[#A94420]"
+                    className="flex items-center justify-center gap-1 rounded-[6px] bg-[#A34E2C] px-2 py-1.5 text-[11px] font-semibold text-white hover:bg-[#8D4023]"
                   >
                     <ClipboardCheck className="h-3 w-3" />
                     Verify Fix
@@ -465,33 +477,33 @@ export function IssuesPanel({
                     >
                       {selectedFinding.severity}
                     </span>
-                    <span className="rounded border border-[#F0DDD1] bg-[#FFF1E8] px-1.5 py-0.5 text-[10px] font-semibold text-[#9A4A2A]">
-                      {selectedFinding.category}
+                    <span className="rounded border border-[#E4DED7] bg-[#FAF8F5] px-1.5 py-0.5 text-[10px] font-medium text-[#242424]">
+                      Confirmed ({selectedFinding.detected_by})
                     </span>
-                    <span className="font-mono text-[10px] text-[#756159]">
-                      {selectedFinding.detected_by} · {selectedFinding.rule_id}
+                    <span className="font-mono text-[10px] text-[#686868]">
+                      {selectedFinding.rule_id}
                     </span>
                   </div>
-                  <h3 className="mt-1.5 text-[13.5px] font-semibold leading-snug text-[#2A1A14]">
+                  <h3 className="mt-1.5 text-[13.5px] font-semibold leading-snug text-[#242424]">
                     {selectedFinding.title}
                   </h3>
-                  <p className="mt-1 font-mono text-[11px] text-[#756159]">
-                    {selectedFinding.file_path} · Line {selectedFinding.line_number}
+                  <p className="mt-1 font-mono text-[11px] text-[#686868]">
+                    {selectedFinding.file_path}:{selectedFinding.line_number}
                   </p>
                 </div>
 
-                <div className="rounded-[6px] border border-[#F0DDD1] bg-[#FFFCF9] p-2.5">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#756159]">
+                <div className="rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-2.5">
+                  <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#686868]">
                     Defect Description
                   </div>
-                  <p className="mt-1 whitespace-pre-wrap text-[12px] leading-relaxed text-[#2A1A14]">
+                  <p className="mt-1 whitespace-pre-wrap text-[12px] leading-relaxed text-[#242424]">
                     {selectedFinding.description}
                   </p>
                 </div>
 
-                <div className="rounded-[6px] border border-[#C7DEC7] bg-[#E8F4E8] p-2.5 text-[#166534]">
+                <div className="rounded-[6px] border border-[#C7DEC7] bg-[#F0F9F2] p-2.5 text-[#237A45]">
                   <div className="text-[10.5px] font-semibold uppercase tracking-wider">
-                    Suggested Correction
+                    Recommended Correction
                   </div>
                   <p className="mt-1 whitespace-pre-wrap text-[12px] leading-relaxed">
                     {selectedFinding.recommendation}
@@ -503,15 +515,15 @@ export function IssuesPanel({
                     type="button"
                     disabled={isGeneratingTests}
                     onClick={() => onGenerateTestsForFile(selectedFinding.file_path)}
-                    className="flex items-center justify-center gap-1 rounded-[6px] border border-[#F0DDD1] bg-[#FFFCF9] px-2 py-1.5 text-[11px] font-medium text-[#2A1A14] hover:bg-[#FCE8DB] disabled:opacity-50"
+                    className="flex items-center justify-center gap-1 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-2 py-1.5 text-[11px] font-medium text-[#242424] hover:bg-[#F4F1ED] disabled:opacity-50"
                   >
-                    <FlaskConical className="h-3 w-3 text-[#BF5428]" />
+                    <FlaskConical className="h-3 w-3 text-[#A34E2C]" />
                     Generate Tests
                   </button>
                   <button
                     type="button"
                     onClick={onVerifyFixInVerifier}
-                    className="flex items-center justify-center gap-1 rounded-[6px] bg-[#BF5428] px-2 py-1.5 text-[11px] font-semibold text-white hover:bg-[#A94420]"
+                    className="flex items-center justify-center gap-1 rounded-[6px] bg-[#A34E2C] px-2 py-1.5 text-[11px] font-semibold text-white hover:bg-[#8D4023]"
                   >
                     <ClipboardCheck className="h-3 w-3" />
                     Open Verifier
@@ -519,34 +531,23 @@ export function IssuesPanel({
                 </div>
               </>
             ) : (
-              <div className="flex flex-col items-center justify-center py-10 text-center text-[#756159]">
-                <AlertTriangle className="mb-2 h-5 w-5 text-[#8A7870]" />
-                <p className="text-xs font-medium text-[#2A1A14]">No Finding Selected</p>
+              <div className="flex flex-col items-center justify-center py-10 text-center text-[#686868]">
+                <AlertTriangle className="mb-2 h-5 w-5" />
+                <p className="text-xs font-medium text-[#242424]">No Finding Selected</p>
                 <p className="mt-1 text-[11px]">
-                  Select any issue above to view root cause, evidence, and suggested correction.
+                  Select any issue above to inspect its explanation and recommended correction.
                 </p>
               </div>
             )}
           </div>
         </div>
       ) : (
-        /* Full Scrollable List View ("All Findings") */
-        <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-[#F0DDD1]">
+        <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-[#E4DED7]">
           {issueMode === "static"
             ? filteredStatic.map((f) => {
-                const selected = selectedFinding?.id === f.id;
+                const expanded = expandedAllIds.has(f.id);
                 return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectFinding(f);
-                      setInspectorTab("inspector");
-                    }}
-                    className={`block w-full px-3 py-2.5 text-left transition-colors ${
-                      selected ? "bg-[#FBE2D0]" : "hover:bg-[#FCE8DB]"
-                    }`}
-                  >
+                  <div key={f.id} className="px-3 py-2.5 text-left">
                     <div className="flex items-center justify-between gap-1.5">
                       <span
                         className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
@@ -555,31 +556,40 @@ export function IssuesPanel({
                       >
                         {f.severity}
                       </span>
-                      <span className="font-mono text-[10px] text-[#756159]">
-                        {f.detected_by} · {f.rule_id}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => toggleExpandAll(f.id)}
+                        className="flex items-center gap-0.5 text-[10.5px] font-medium text-[#686868] hover:text-[#242424]"
+                      >
+                        {expanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+                        {expanded ? "Hide" : "Details"}
+                      </button>
                     </div>
-                    <p className="mt-1 text-xs font-semibold text-[#2A1A14]">{f.title}</p>
-                    <p className="mt-0.5 font-mono text-[10.5px] text-[#756159]">
-                      {f.file_path}:{f.line_number}
-                    </p>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectFinding(f);
+                        setInspectorTab("inspector");
+                      }}
+                      className="mt-1 block w-full text-left hover:text-[#A34E2C]"
+                    >
+                      <p className="text-xs font-semibold text-[#242424]">{f.title}</p>
+                      <p className="mt-0.5 font-mono text-[10.5px] text-[#686868]">
+                        {f.file_path}:{f.line_number} · {f.detected_by}
+                      </p>
+                    </button>
+                    {expanded && (
+                      <p className="mt-1.5 rounded border border-[#E4DED7] bg-[#FAF8F5] p-2 text-[11px] text-[#242424]">
+                        {f.description}
+                      </p>
+                    )}
+                  </div>
                 );
               })
             : filteredAi.map((f) => {
-                const selected = selectedAiFinding?.id === f.id;
+                const expanded = expandedAllIds.has(f.id);
                 return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectAiFinding(f);
-                      setInspectorTab("inspector");
-                    }}
-                    className={`block w-full px-3 py-2.5 text-left transition-colors ${
-                      selected ? "bg-[#FBE2D0]" : "hover:bg-[#FCE8DB]"
-                    }`}
-                  >
+                  <div key={f.id} className="px-3 py-2.5 text-left">
                     <div className="flex items-center justify-between gap-1.5">
                       <span
                         className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
@@ -588,15 +598,34 @@ export function IssuesPanel({
                       >
                         {f.severity}
                       </span>
-                      <span className="rounded border border-[#F0DDD1] bg-[#FFF1E8] px-1.5 py-0.5 text-[10px] font-medium text-[#9A4A2A]">
-                        {f.issue_type}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => toggleExpandAll(f.id)}
+                        className="flex items-center gap-0.5 text-[10.5px] font-medium text-[#686868] hover:text-[#242424]"
+                      >
+                        {expanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+                        {expanded ? "Hide" : "Details"}
+                      </button>
                     </div>
-                    <p className="mt-1 text-xs font-semibold text-[#2A1A14]">{f.title}</p>
-                    <p className="mt-0.5 font-mono text-[10.5px] text-[#756159]">
-                      {f.file_path}:{f.line_number}
-                    </p>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectAiFinding(f);
+                        setInspectorTab("inspector");
+                      }}
+                      className="mt-1 block w-full text-left hover:text-[#A34E2C]"
+                    >
+                      <p className="text-xs font-semibold text-[#242424]">{f.title}</p>
+                      <p className="mt-0.5 font-mono text-[10.5px] text-[#686868]">
+                        {f.file_path}:{f.line_number} · {f.issue_type}
+                      </p>
+                    </button>
+                    {expanded && (
+                      <p className="mt-1.5 rounded border border-[#E4DED7] bg-[#FAF8F5] p-2 text-[11px] text-[#242424]">
+                        {f.root_cause}
+                      </p>
+                    )}
+                  </div>
                 );
               })}
         </div>

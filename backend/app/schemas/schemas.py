@@ -277,6 +277,9 @@ class GeneratedTestCaseItem(BaseModel):
     target_function: str = Field(..., min_length=1)
     scenario: str = Field(..., min_length=1)
     expected_behavior: str = Field(..., min_length=1)
+    test_type: Literal["normal", "boundary", "invalid_input", "regression"] = "normal"
+    needs_review: bool = False
+    behavior_note: Optional[str] = None
 
 
 class GroqGeneratedTestPayload(BaseModel):
@@ -430,7 +433,7 @@ class GroqDebugProposalItem(BaseModel):
     linked_finding_summary: Optional[str] = None
     assumptions: list[str] = Field(default_factory=list)
     correction_strategy: str = Field(..., min_length=5)
-    original_lines: list[str] = Field(..., min_length=1)
+    original_lines: list[str] = Field(default_factory=list)
     replacement_lines: list[str] = Field(..., min_length=1)
 
 
@@ -504,7 +507,10 @@ class FixVerificationResponse(BaseModel):
     corrected_coverage: Optional[float] = None
     coverage_delta: Optional[float] = None
     newly_passing_tests: list[str] = Field(default_factory=list)
+    unchanged_passing_tests: list[str] = Field(default_factory=list)
+    still_failing_tests: list[str] = Field(default_factory=list)
     regressed_tests: list[str] = Field(default_factory=list)
+    decision_reason: Optional[str] = None
     learning_pattern_id: Optional[str] = None
     notes: list[str] = Field(default_factory=list)
     created_at: datetime
@@ -550,6 +556,10 @@ class LearningStatsResponse(BaseModel):
     patterns_retrieved_in_latest_analysis: int
     similarity_threshold: float
     retrieval_method: str = "TF-IDF cosine similarity (scikit-learn)"
+    threshold_justification: str = (
+        "Threshold 0.12 filters low-relevance lexical noise while matching snake_case-expanded "
+        "short defect pattern text against broader multi-file module queries."
+    )
 
 
 class LearningFeedbackRequest(BaseModel):

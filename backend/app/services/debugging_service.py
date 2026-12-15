@@ -57,7 +57,7 @@ STRICT RULES:
     }
   ]
 }
-- `original_lines` MUST match verbatim consecutive lines in `target_file`.
+- `original_lines` MUST contain at least 1 exact verbatim line from `target_file` (never return `[]`; if adding new code, include the enclosing `def` or adjacent line in both `original_lines` and `replacement_lines`).
 - Keep changes minimal and strictly scoped to the defective function or block.
 - Never weaken or modify test files unless the test itself is broken; prioritize fixing the defective application source code.
 """
@@ -371,17 +371,23 @@ def run_runtime_debugging(
             actual_source = resolved.read_text(encoding="utf-8", errors="replace")
             orig_snippet = "\n".join(item.original_lines)
             repl_snippet = "\n".join(item.replacement_lines)
-            prop_key = (rel_target, orig_snippet.strip())
-            if prop_key in seen_proposal_keys:
-                continue
-            seen_proposal_keys.add(prop_key)
-
-            diff, syntax_ok, val_err = _validate_patch_and_diff(
-                target_file=rel_target,
-                source_text=actual_source,
-                original_snippet=orig_snippet,
-                replacement_snippet=repl_snippet,
-            )
+            if not orig_snippet.strip():
+                diff, syntax_ok, val_err = (
+                    "",
+                    False,
+                    "No original_lines provided for snippet replacement.",
+                )
+            else:
+                prop_key = (rel_target, orig_snippet.strip())
+                if prop_key in seen_proposal_keys:
+                    continue
+                seen_proposal_keys.add(prop_key)
+                diff, syntax_ok, val_err = _validate_patch_and_diff(
+                    target_file=rel_target,
+                    source_text=actual_source,
+                    original_snippet=orig_snippet,
+                    replacement_snippet=repl_snippet,
+                )
 
             proposals.append(
                 DebugProposalResponse(

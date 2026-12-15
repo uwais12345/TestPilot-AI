@@ -192,12 +192,18 @@ def verify_fix_in_sandbox(
     corr_map = {(r.file_path, r.test_name): r.status for r in corrected_run.results}
 
     newly_passing: list[str] = []
+    unchanged_passing: list[str] = []
+    still_failing: list[str] = []
     regressed: list[str] = []
     for key, base_status in base_map.items():
         corr_status = corr_map.get(key)
         label = f"{key[0]}::{key[1]}"
         if base_status in {"failed", "error"} and corr_status == "passed":
             newly_passing.append(label)
+        elif base_status == "passed" and corr_status == "passed":
+            unchanged_passing.append(label)
+        elif base_status in {"failed", "error"} and corr_status in {"failed", "error"}:
+            still_failing.append(label)
         elif base_status == "passed" and corr_status in {"failed", "error"}:
             regressed.append(label)
 
@@ -208,20 +214,37 @@ def verify_fix_in_sandbox(
 
     if corrected_run.status in {"error", "timed_out"}:
         ver_status: VerificationStatus = "Blocked"
+        decision_reason = f"Sandbox execution status was '{corrected_run.status}' so patch outcome could not be verified."
     elif regressed:
         ver_status = "Regression Detected"
+        decision_reason = (
+            f"Patch rejected from learning memory: introduced {len(regressed)} regression(s) "
+            f"({', '.join(regressed[:3])})."
+        )
     elif newly_passing and corrected_run.failed == 0 and corrected_run.errors == 0:
         ver_status = "Verified for Tested Behaviour"
+        decision_reason = (
+            f"All {corrected_run.total_tests} executed tests now pass ({len(newly_passing)} newly passing, "
+            f"{len(unchanged_passing)} unchanged passing, 0 regressions)."
+        )
     elif newly_passing:
         ver_status = "Partially Verified"
+        decision_reason = (
+            f"{len(newly_passing)} failing test(s) now pass with 0 regressions across "
+            f"{len(unchanged_passing)} passing test(s); {len(still_failing)} test(s) remain failing elsewhere."
+        )
     else:
         ver_status = "Verification Failed"
+        decision_reason = (
+            "Patch did not resolve any previously failing test case in the identical Docker test suite."
+        )
 
     cov_delta = None
     if baseline_run.coverage_percentage is not None and corrected_run.coverage_percentage is not None:
         cov_delta = round(corrected_run.coverage_percentage - baseline_run.coverage_percentage, 2)
 
     notes = [
+        decision_reason,
         "Original imported source workspace hashes verified unchanged after sandbox execution."
         if integrity_ok
         else "WARNING: Original workspace hash mismatch detected!",
@@ -234,7 +257,10 @@ def verify_fix_in_sandbox(
         "corrected_passed": corrected_run.passed,
         "corrected_failed": corrected_run.failed + corrected_run.errors,
         "newly_passing_tests": newly_passing,
+        "unchanged_passing_tests": unchanged_passing,
+        "still_failing_tests": still_failing,
         "regressed_tests": regressed,
+        "decision_reason": decision_reason,
         "coverage_delta": cov_delta,
     }
 
@@ -296,7 +322,10 @@ def verify_fix_in_sandbox(
         corrected_coverage=corrected_run.coverage_percentage,
         coverage_delta=cov_delta,
         newly_passing_tests=newly_passing,
+        unchanged_passing_tests=unchanged_passing,
+        still_failing_tests=still_failing,
         regressed_tests=regressed,
+        decision_reason=decision_reason,
         learning_pattern_id=learning_pattern_id,
         notes=notes,
         created_at=created_at,

@@ -39,11 +39,11 @@ interface TimelineStep {
 }
 
 const STATE_BADGE: Record<StepState, string> = {
-  Completed: "border-[#C7DEC7] bg-[#E8F4E8] text-[#166534]",
-  Running: "border-[#FCD34D] bg-[#FEF3C7] text-[#92400E]",
-  Failed: "border-[#FCA5A5] bg-[#FEE2E2] text-[#B91C1C]",
-  Blocked: "border-[#FED7AA] bg-[#FFEDD5] text-[#B45309]",
-  "Not started": "border-[#F0DDD1] bg-[#FFF8F3] text-[#756159]",
+  Completed: "border-[#C7DEC7] bg-[#F0F9F2] text-[#237A45]",
+  Running: "border-[#FDE68A] bg-[#FFFBEB] text-[#A66B12]",
+  Failed: "border-[#FECACA] bg-[#FEF2F2] text-[#B42318]",
+  Blocked: "border-[#FED7AA] bg-[#FFF7ED] text-[#A66B12]",
+  "Not started": "border-[#E4DED7] bg-[#FAF8F5] text-[#686868]",
 };
 
 export function AnalysisActivityPanel({
@@ -65,7 +65,7 @@ export function AnalysisActivityPanel({
 }: AnalysisActivityPanelProps) {
   if (!project) {
     return (
-      <div className="flex flex-1 items-center justify-center bg-[#FFFCF9] p-8 text-xs text-[#756159]">
+      <div className="flex flex-1 items-center justify-center bg-[#FAF8F5] p-8 text-xs text-[#686868]">
         Import or select a project to inspect its persisted analysis timeline.
       </div>
     );
@@ -89,7 +89,7 @@ export function AnalysisActivityPanel({
     {
       title: "Static analysis completed",
       detail: summary
-        ? `${Object.values(summary.tool_counts).reduce((a, b) => a + b, 0)} findings recorded (AST, Ruff, Bandit, Quality Engine)`
+        ? `${Object.values(summary.tool_counts).reduce((a, b) => a + b, 0)} findings recorded`
         : "AST, Ruff, and Bandit scan not yet run",
       state: isAnalyzing
         ? "Running"
@@ -103,8 +103,8 @@ export function AnalysisActivityPanel({
     {
       title: "AI analysis completed",
       detail: aiAnalysis
-        ? `${aiAnalysis.findings.length} AI findings via ${aiAnalysis.model_used ?? "Groq"} (${aiAnalysis.latency_ms} ms)`
-        : "Groq source-sharing consent & AI scan not yet run",
+        ? `${aiAnalysis.findings.length} findings via ${aiAnalysis.model_used ?? "Groq"} (${aiAnalysis.latency_ms} ms)`
+        : "Groq source-sharing consent and scan not yet run",
       state: isAiAnalyzing
         ? "Running"
         : aiAnalysis
@@ -118,7 +118,7 @@ export function AnalysisActivityPanel({
       title: "Tests generated",
       detail:
         generatedTests.length > 0
-          ? `${generatedTests.length} Pytest suite(s) generated and AST syntax checked`
+          ? `${generatedTests.length} Pytest suite(s) AST syntax checked`
           : "No AI-generated Pytest suites persisted yet",
       state: isGeneratingTests ? "Running" : generatedTests.length > 0 ? "Completed" : "Not started",
       timestamp: generatedTests[0]?.created_at ?? null,
@@ -131,7 +131,7 @@ export function AnalysisActivityPanel({
               ? `${activeTestRun.coverage_percentage.toFixed(1)}%`
               : "N/A"
           }`
-        : "Explicit execution approval required to run tests in Docker",
+        : "Explicit execution permission required",
       state: isRunningTests
         ? "Running"
         : activeTestRun
@@ -144,7 +144,7 @@ export function AnalysisActivityPanel({
     {
       title: "Failure debugging completed",
       detail: debugAnalysis
-        ? `${debugAnalysis.proposals.length} AI debugging correction proposal(s) generated`
+        ? `${debugAnalysis.proposals.length} AI debugging proposal(s) generated`
         : "Run AI Debug Failure on a failed test run",
       state: isDebugging ? "Running" : debugAnalysis ? "Completed" : "Not started",
       timestamp: debugAnalysis?.created_at ?? null,
@@ -152,8 +152,8 @@ export function AnalysisActivityPanel({
     {
       title: "Correction verification completed",
       detail: fixVerification
-        ? `Status: ${fixVerification.verification_status} (${fixVerification.newly_passing_tests.length} newly passing, ${fixVerification.regressed_tests.length} regressions)`
-        : "Approve a proposed diff in Fix Verification to verify in sandbox copy",
+        ? `${fixVerification.verification_status} (${fixVerification.newly_passing_tests.length} newly passing, ${fixVerification.regressed_tests.length} regressions)`
+        : "Approve a proposed diff in Fix Verification to verify in sandbox",
       state: isVerifyingFix
         ? "Running"
         : fixVerification
@@ -177,7 +177,7 @@ export function AnalysisActivityPanel({
     {
       title: "Quality report available",
       detail: qualityReport
-        ? "Consolidated SQLite quality report ready for Markdown/JSON/Print export"
+        ? "Consolidated SQLite quality report ready for export"
         : "Available once project records exist",
       state: qualityReport ? "Completed" : "Not started",
       timestamp: qualityReport?.report_generated_at ?? null,
@@ -185,19 +185,16 @@ export function AnalysisActivityPanel({
   ];
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-[#FFFCF9] p-6">
+    <div className="min-h-0 flex-1 overflow-y-auto bg-[#FAF8F5] p-6">
       <div className="mx-auto max-w-3xl">
-        <div className="mb-4 flex items-center justify-between border-b border-[#F0DDD1] pb-3">
-          <div>
-            <h2 className="text-[16px] font-semibold text-[#2A1A14]">Analysis Activity Timeline</h2>
-            <p className="text-xs text-[#756159]">
-              Derived strictly from persisted SQLite records and live execution state for{" "}
-              <strong className="text-[#2A1A14]">{project.name}</strong>.
-            </p>
-          </div>
+        <div className="mb-4 border-b border-[#E4DED7] pb-3">
+          <h2 className="text-[16px] font-semibold text-[#242424]">Analysis Activity</h2>
+          <p className="text-xs text-[#686868]">
+            Persisted SQLite checkpoints and timestamps for <strong>{project.name}</strong>.
+          </p>
         </div>
 
-        <ol className="space-y-2.5">
+        <ol className="space-y-2">
           {steps.map((step, index) => {
             const Icon =
               step.state === "Completed"
@@ -212,30 +209,30 @@ export function AnalysisActivityPanel({
             return (
               <li
                 key={step.title}
-                className="flex items-start justify-between gap-4 rounded-[8px] border border-[#F0DDD1] bg-[#FFF8F3] px-4 py-3 shadow-card"
+                className="flex items-start justify-between gap-4 rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] px-4 py-3 shadow-card"
               >
                 <div className="flex items-start gap-3">
                   <Icon
                     className={`mt-0.5 h-4 w-4 shrink-0 ${
                       step.state === "Completed"
-                        ? "text-[#166534]"
+                        ? "text-[#237A45]"
                         : step.state === "Running"
-                          ? "animate-spin text-[#BF5428]"
+                          ? "animate-spin text-[#A34E2C]"
                           : step.state === "Failed"
-                            ? "text-[#B91C1C]"
+                            ? "text-[#B42318]"
                             : step.state === "Blocked"
-                              ? "text-[#B45309]"
-                              : "text-[#8A7870]"
+                              ? "text-[#A66B12]"
+                              : "text-[#E4DED7]"
                     }`}
                   />
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-[#756159]">
+                      <span className="font-mono text-[11px] text-[#686868]">
                         {String(index + 1).padStart(2, "0")}
                       </span>
-                      <span className="text-[13px] font-semibold text-[#2A1A14]">{step.title}</span>
+                      <span className="text-[13px] font-semibold text-[#242424]">{step.title}</span>
                     </div>
-                    <p className="mt-0.5 text-xs text-[#756159]">{step.detail}</p>
+                    <p className="mt-0.5 text-xs text-[#686868]">{step.detail}</p>
                   </div>
                 </div>
 
@@ -246,7 +243,7 @@ export function AnalysisActivityPanel({
                     {step.state}
                   </span>
                   {step.timestamp && (
-                    <span className="flex items-center gap-1 font-mono text-[10px] text-[#756159]">
+                    <span className="flex items-center gap-1 font-mono text-[10px] text-[#686868]">
                       <Clock className="h-2.5 w-2.5" />
                       {new Date(step.timestamp).toLocaleString()}
                     </span>

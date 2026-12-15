@@ -74,15 +74,17 @@ export function Sidebar({
 
   return (
     <aside
-      className={`no-print flex shrink-0 flex-col justify-between border-r border-[#843D21] bg-[#9A4A2A] text-[#FFF8F3] transition-all duration-150 ${
-        collapsed ? "w-[60px]" : "w-[230px]"
+      className={`no-print flex shrink-0 flex-col justify-between border-r border-[#E4DED7] bg-[#F4F1ED] text-[#242424] transition-all duration-150 ${
+        collapsed ? "w-[56px]" : "w-[216px]"
       }`}
     >
-      <div className="p-2.5">
-        <div className={`mb-2 flex items-center ${collapsed ? "justify-center" : "justify-between px-1.5"}`}>
+      <div className="p-2">
+        <div
+          className={`mb-2 flex items-center ${collapsed ? "justify-center" : "justify-between px-2"}`}
+        >
           {!collapsed && (
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#FCE8DB]/75">
-              Navigation
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#686868]">
+              Workspace
             </span>
           )}
           <button
@@ -90,7 +92,7 @@ export function Sidebar({
             onClick={onToggleCollapse}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="rounded-[6px] p-1.5 text-[#FCE8DB]/85 transition hover:bg-[#BF5428]/70 hover:text-white"
+            className="rounded-[6px] p-1.5 text-[#686868] transition-colors hover:bg-[#E4DED7]/60 hover:text-[#242424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A34E2C]"
           >
             {collapsed ? (
               <PanelLeftOpen className="h-4 w-4" />
@@ -100,7 +102,7 @@ export function Sidebar({
           </button>
         </div>
 
-        <nav aria-label="Primary Navigation" className="space-y-1">
+        <nav aria-label="Primary Navigation" className="space-y-0.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
@@ -110,12 +112,13 @@ export function Sidebar({
                 type="button"
                 onClick={() => onSelectSection(item.id)}
                 title={item.label}
-                className={`flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-[13.5px] font-medium transition duration-150 ${
+                aria-current={active ? "page" : undefined}
+                className={`flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-[13.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A34E2C] ${
                   collapsed ? "justify-center" : ""
                 } ${
                   active
-                    ? "bg-[#BF5428] text-white shadow-sm"
-                    : "text-[#FFF8F3]/90 hover:bg-[#BF5428]/50 hover:text-white"
+                    ? "bg-[#A34E2C] text-white"
+                    : "text-[#242424] hover:bg-[#E4DED7]/60"
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
@@ -126,75 +129,75 @@ export function Sidebar({
         </nav>
       </div>
 
-      {/* Bottom System Status */}
-      <div className="border-t border-[#FFF8F3]/15 p-3">
+      {/* Compact System Health Footer (zero repeated branding) */}
+      <div className="border-t border-[#E4DED7] p-3">
         {collapsed ? (
-          <div className="flex flex-col items-center gap-2" title={`Groq: ${groqState} | Docker: ${dockerState} | API: ${apiState}`}>
+          <div
+            className="flex flex-col items-center gap-2"
+            title={`Groq: ${groqState} | Docker: ${dockerState} | Backend: ${apiState}`}
+          >
             <span
-              className={`h-2.5 w-2.5 rounded-full ${
-                groqState === "Connected" ? "bg-[#86EFAC]" : "bg-[#EE8654]"
+              className={`h-2 w-2 rounded-full ${
+                groqState === "Connected" ? "bg-[#237A45]" : "bg-[#A66B12]"
               }`}
             />
             <span
-              className={`h-2.5 w-2.5 rounded-full ${
-                dockerState === "Ready" ? "bg-[#86EFAC]" : "bg-[#EE8654]"
+              className={`h-2 w-2 rounded-full ${
+                dockerState === "Ready" ? "bg-[#237A45]" : "bg-[#A66B12]"
               }`}
             />
-            <span className="text-[10px] font-mono text-[#FCE8DB]/75">v1.0</span>
+            <span
+              className={`h-2 w-2 rounded-full ${
+                apiState === "Connected" ? "bg-[#237A45]" : "bg-[#B42318]"
+              }`}
+            />
           </div>
         ) : (
-          <div className="space-y-2 text-[12px]">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#FCE8DB]/75">
-              System Status
-            </div>
+          <div className="space-y-1.5 text-[12px]">
             <div className="flex items-center justify-between">
-              <span className="text-[#FCE8DB]/90">Groq AI</span>
-              <span className="flex items-center gap-1.5 font-medium text-[#FFF8F3]">
+              <span className="text-[#686868]">Groq AI</span>
+              <span className="flex items-center gap-1.5 font-medium text-[#242424]">
                 <span
                   className={`h-2 w-2 rounded-full ${
                     groqState === "Connected"
-                      ? "bg-[#86EFAC]"
+                      ? "bg-[#237A45]"
                       : groqState === "Checking"
-                        ? "bg-[#FEF3C7]"
-                        : "bg-[#FCA5A5]"
+                        ? "bg-[#A66B12]"
+                        : "bg-[#B42318]"
                   }`}
                 />
                 {groqState}
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-[#FCE8DB]/90">Docker Runner</span>
-              <span className="flex items-center gap-1.5 font-medium text-[#FFF8F3]">
+              <span className="text-[#686868]">Docker</span>
+              <span className="flex items-center gap-1.5 font-medium text-[#242424]">
                 <span
                   className={`h-2 w-2 rounded-full ${
                     dockerState === "Ready"
-                      ? "bg-[#86EFAC]"
+                      ? "bg-[#237A45]"
                       : dockerState === "Checking"
-                        ? "bg-[#FEF3C7]"
-                        : "bg-[#FCA5A5]"
+                        ? "bg-[#A66B12]"
+                        : "bg-[#B42318]"
                   }`}
                 />
                 {dockerState}
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-[#FCE8DB]/90">Backend API</span>
-              <span className="flex items-center gap-1.5 font-medium text-[#FFF8F3]">
+              <span className="text-[#686868]">Backend</span>
+              <span className="flex items-center gap-1.5 font-medium text-[#242424]">
                 <span
                   className={`h-2 w-2 rounded-full ${
                     apiState === "Connected"
-                      ? "bg-[#86EFAC]"
+                      ? "bg-[#237A45]"
                       : apiState === "Checking"
-                        ? "bg-[#FEF3C7]"
-                        : "bg-[#FCA5A5]"
+                        ? "bg-[#A66B12]"
+                        : "bg-[#B42318]"
                   }`}
                 />
                 {apiState}
               </span>
-            </div>
-            <div className="border-t border-[#FFF8F3]/15 pt-1.5 flex items-center justify-between text-[11px] text-[#FCE8DB]/80">
-              <span>TestPilot AI</span>
-              <span className="font-mono">v1.0.0</span>
             </div>
           </div>
         )}

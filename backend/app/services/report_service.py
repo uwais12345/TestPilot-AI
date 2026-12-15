@@ -441,23 +441,30 @@ def render_markdown_report(report: ConsolidatedQualityReportResponse) -> str:
     sec = report.security_and_integrity
     conc = report.final_conclusion
 
+    security_static = [f for f in st.findings if f.category == "Security"]
+    security_ai = [f for f in ai.findings if f.issue_type == "Security Risk"]
+
     lines: list[str] = [
-        f"# TestPilot AI — Consolidated Software Quality Report",
+        "# TestPilot AI — Consolidated Software Quality Report",
         "",
-        f"**Project:** {ov.project_name} (`{ov.project_id}`)  ",
-        f"**Source Type:** {ov.source_type} | **Language:** {ov.language} | **Generated:** {report.report_generated_at.isoformat()}  ",
+        "## 1. Executive Summary",
+        conc.evidence_based_summary,
         "",
         "> **Deduplication Note:** " + report.finding_overlap_note,
         "",
-        "---",
+        "## 2. Project Information",
+        f"- **Project Name:** {ov.project_name} (`{ov.project_id}`)",
+        f"- **Source Type:** {ov.source_type} | **Language:** {ov.language} | **Status:** {ov.status}",
+        f"- **Analysis Timestamp:** {ov.analysis_date.isoformat() if ov.analysis_date else 'Not analysed'}",
+        f"- **Report Generated:** {report.report_generated_at.isoformat()}",
         "",
-        "## 1. Project Overview",
+        "## 3. Source Code and Dependency Analysis",
         f"- **Analyzed Python Files:** {ov.analyzed_files}",
         f"- **Lines of Code:** {ov.code_lines} code lines ({ov.total_lines} total lines)",
         f"- **Symbols:** {ov.functions_count} functions, {ov.classes_count} classes",
         f"- **Dependencies Discovered:** {len(ov.dependencies)} entries ({ov.dependency_counts})",
         "",
-        "## 2. Static & Security Analysis (Phase 1)",
+        "## 4. Static Analysis Findings",
     ]
     if not st.available:
         lines.append("- Static analysis has not been executed for this project.")
@@ -475,7 +482,7 @@ def render_markdown_report(report: ConsolidatedQualityReportResponse) -> str:
                 f"| {f.severity} | {f.detected_by} | `{f.rule_id}` | `{f.file_path}:{f.line_number}` | {f.title} |"
             )
 
-    lines.extend(["", "## 3. AI Defect Reasoning (Phase 2)"])
+    lines.extend(["", "## 5. AI Analysis Findings"])
     if not ai.available:
         lines.append("- AI reasoning has not been executed for this project.")
     else:
@@ -487,10 +494,22 @@ def render_markdown_report(report: ConsolidatedQualityReportResponse) -> str:
         ])
         for f in ai.findings:
             lines.append(
-                f"- **[{f.severity}] ({f.issue_type}) `{f.file_path}:{f.line_number}` — {f.title}**: {f.root_cause} *Fix:* {f.fix_suggestion}"
+                f"- **[{f.severity}] ({f.issue_type} · {f.confidence}) `{f.file_path}:{f.line_number}` — {f.title}**"
             )
 
-    lines.extend(["", "## 4. Maintainability & Code Quality"])
+    lines.extend(["", "## 6. Security Weaknesses & Integrity Controls"])
+    lines.extend([
+        f"- **Static Security Findings:** {len(security_static)} | **AI Security Findings:** {len(security_ai)}",
+        f"- **Docker Isolation Controls:** {sec.docker_isolation_controls}",
+        f"- **Execution Permission Enforced:** {sec.execution_permission_enforced} | **External AI Consent Required:** {sec.external_ai_consent_required}",
+        f"- **Original Source Integrity:** {sec.original_source_integrity}",
+    ])
+    for sf in security_static[:10]:
+        lines.append(f"- [Static {sf.severity}] `{sf.file_path}:{sf.line_number}` ({sf.rule_id}): {sf.title}")
+    for af in security_ai[:10]:
+        lines.append(f"- [AI {af.severity}] `{af.file_path}:{af.line_number}`: {af.title}")
+
+    lines.extend(["", "## 7. Code Duplication and Maintainability"])
     if mt.measured_metrics and mt.heuristic_metrics:
         lines.extend([
             f"- **Measured:** {mt.measured_metrics.total_python_files} files, {mt.measured_metrics.code_lines} code LOC, {mt.measured_metrics.total_functions} functions, {mt.measured_metrics.total_classes} classes, {mt.measured_metrics.syntax_error_files} syntax-error files.",
@@ -499,51 +518,85 @@ def render_markdown_report(report: ConsolidatedQualityReportResponse) -> str:
     else:
         lines.append("- Maintainability metrics unavailable (run static analysis first).")
 
-    lines.extend(["", "## 5. Automated Testing & Coverage (Phase 3)"])
+    lines.extend([
+        "",
+        "## 8. Generated Unit Tests",
+        f"- **AI-Generated Pytest Suites Stored:** {ts.ai_generated_suites_count} ({ts.ai_generated_test_cases_count} test cases, stored separately from project files)",
+        f"- **Existing Developer Tests Executed:** {ts.existing_test_cases_count}",
+        "",
+        "## 9. Test Execution Results",
+    ])
     if not ts.available:
         lines.append("- No isolated Docker test run recorded yet.")
     else:
         lines.extend([
             f"- **Test Run ID:** `{ts.test_run_id}` | **Status:** `{ts.status}` | **Duration:** {ts.duration_ms}ms",
             f"- **Results:** Total={ts.executed_total}, Passed={ts.passed}, Failed={ts.failed}, Skipped={ts.skipped}, Errors={ts.errors}",
-            f"- **AI-Generated Test Suites Stored:** {ts.ai_generated_suites_count} ({ts.ai_generated_test_cases_count} cases)",
-            f"- **Measured Source Coverage:** {f'{cov.total_percentage}% ({cov.covered_statements}/{cov.total_statements} statements)' if cov.available else 'Unavailable'}",
             "",
         ])
         for r in ts.results:
             if r.status in {"failed", "error"}:
                 lines.append(f"- **FAIL** `{r.file_path}::{r.test_name}`: {r.failure_message or r.status}")
 
-    lines.extend(["", "## 6. Temporary Sandbox Fix Verification"])
+    lines.extend([
+        "",
+        "## 10. Code Coverage",
+        f"- **Measured Source Coverage:** {f'{cov.total_percentage}% ({cov.covered_statements}/{cov.total_statements} statements)' if cov.available else 'Unavailable'}",
+        f"- **Coverage Note:** {cov.note or 'Source coverage excludes AI-generated tests.'}",
+        "",
+        "## 11. Root Cause Analysis",
+    ])
+    if ai.findings:
+        for f in ai.findings[:10]:
+            lines.append(f"- `{f.file_path}:{f.line_number}` — {f.root_cause}")
+    else:
+        lines.append("- No AI root-cause entries recorded yet.")
+
+    lines.extend(["", "## 12. Proposed Corrections"])
+    if ai.findings:
+        for f in ai.findings[:10]:
+            lines.append(f"- `{f.file_path}:{f.line_number}` — {f.fix_suggestion}")
+    else:
+        lines.append("- No AI proposed corrections recorded yet.")
+
+    lines.extend(["", "## 13. Sandbox Verification Evidence"])
     if not fv.available:
         lines.append("- No sandbox fix verification recorded yet.")
     else:
         lines.extend([
             f"- **Target File:** `{fv.target_file}` | **Status:** `{fv.verification_status}`",
             f"- **Baseline:** {fv.baseline_passed} passed / {fv.baseline_failed} failed (coverage: {fv.baseline_coverage}%)",
-            f"- **Corrected:** {fv.corrected_passed} passed / {fv.corrected_failed} failed (coverage: {fv.corrected_coverage}%)",
-            f"- **Newly Passing:** {', '.join(fv.newly_passing_tests) or 'None'}",
-            f"- **Regressions:** {', '.join(fv.regressed_tests) or 'None'}",
+            f"- **Corrected Sandbox:** {fv.corrected_passed} passed / {fv.corrected_failed} failed (coverage: {fv.corrected_coverage}%)",
             f"- **Original Source Integrity Verified:** {fv.source_integrity_verified}",
             "",
             "```diff",
             fv.unified_diff or "",
             "```",
+            "",
+            "## 14. Regression Results",
+            f"- **Newly Passing Tests:** {', '.join(fv.newly_passing_tests) or 'None'}",
+            f"- **Observed Regressions:** {', '.join(fv.regressed_tests) or 'None'}",
+            f"- **Remaining Failing Tests:** {', '.join(fv.remaining_failing_tests) or 'None'}",
         ])
+
+    if not fv.available:
+        lines.extend(["", "## 14. Regression Results", "- Sandbox fix verification not yet run."])
 
     lines.extend([
         "",
-        "## 7. Self-Learning Pattern Memory",
+        "## 15. Learning Memory Summary",
         f"- **Method:** {sl.explanation}",
-        f"- **Verified Patterns Stored:** {sl.total_verified_patterns} | **Pattern Reuses:** {sl.total_pattern_reuses} | **Retrieved in Latest AI Run:** {sl.patterns_retrieved_in_latest_ai_run}",
+        f"- **Verified Patterns Stored:** {sl.total_verified_patterns} | **Rejected:** {sl.rejected_correction_count} | **Pattern Reuses:** {sl.total_pattern_reuses} | **Retrieved in Latest AI Run:** {sl.patterns_retrieved_in_latest_ai_run}",
         "",
-        "## 8. Security & Integrity Controls",
-        f"- **Docker Controls:** {sec.docker_isolation_controls}",
-        f"- **Execution Permission Enforced:** {sec.execution_permission_enforced}",
-        f"- **External AI Consent Required:** {sec.external_ai_consent_required}",
-        f"- **Source Integrity:** {sec.original_source_integrity}",
-        "",
-        "## 9. Conclusion",
-        conc.evidence_based_summary,
+        "## 16. Remaining Risks",
     ])
+    for risk in conc.remaining_unresolved_defects[:15] or ["No open failed test cases recorded in latest run."]:
+        lines.append(f"- {risk}")
+    for lim in conc.known_limitations:
+        lines.append(f"- *Limitation:* {lim}")
+
+    lines.extend(["", "## 17. Recommended Next Actions"])
+    for act in conc.recommended_next_actions:
+        lines.append(f"- {act}")
+
     return "\n".join(lines) + "\n"
