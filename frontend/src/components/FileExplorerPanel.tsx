@@ -21,6 +21,7 @@ interface FileExplorerPanelProps {
   dependencies: DependencyItem[];
   onSelectFile: (path: string) => void;
   width?: number;
+  fullWidth?: boolean;
 }
 
 function filterTree(nodes: FileTreeNode[], query: string): FileTreeNode[] {
@@ -141,6 +142,7 @@ export function FileExplorerPanel({
   dependencies,
   onSelectFile,
   width = 240,
+  fullWidth = false,
 }: FileExplorerPanelProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [depsExpanded, setDepsExpanded] = useState(true);
@@ -175,8 +177,10 @@ export function FileExplorerPanel({
 
   return (
     <aside
-      style={{ width: `${width}px` }}
-      className="flex h-full shrink-0 flex-col border-r border-[#E4DED7] bg-[#FFFFFF]"
+      style={fullWidth ? undefined : { width: `${width}px` }}
+      className={`flex h-full shrink-0 flex-col bg-[#FFFFFF] ${
+        fullWidth ? "w-full min-w-0" : "border-r border-[#E4DED7]"
+      }`}
     >
       <div className="border-b border-[#E4DED7] bg-[#FAF8F5] px-3 py-2">
         <div className="flex items-center justify-between">

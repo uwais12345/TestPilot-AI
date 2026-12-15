@@ -23,6 +23,12 @@
     font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: 13.5px;
     line-height: 1.5;
+    overflow-x: hidden;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--tp-primary);
+    outline-offset: 2px;
   }
 
   * {

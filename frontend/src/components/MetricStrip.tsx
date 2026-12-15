@@ -38,62 +38,62 @@ export function MetricStrip({
   const covDelta = fixVerification?.coverage_delta;
 
   return (
-    <div className="no-print grid shrink-0 grid-cols-2 gap-2 border-b border-[#E4DED7] bg-[#FAF8F5] px-3 py-2 md:grid-cols-5">
-      <div className="rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-3 py-1.5 shadow-card">
-        <div className="text-[11px] font-medium text-[#686868]">Static Findings</div>
-        <div className="mt-0.5 flex items-baseline justify-between gap-2">
-          <span className="font-mono text-[15px] font-semibold text-[#242424]">
+    <div className="no-print grid shrink-0 grid-cols-2 gap-2 border-b border-[#E4DED7] bg-[#FAF8F5] px-3 py-2 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="min-w-0 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-2.5 py-1.5 shadow-card">
+        <div className="truncate text-[11px] font-medium text-[#686868]">Static Findings</div>
+        <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-1">
+          <span className="font-mono text-[14px] font-semibold text-[#242424] sm:text-[15px]">
             {staticDone ? findings.length : "Not analysed"}
           </span>
           {staticDone && (
-            <span className="text-[11px] font-medium text-[#B42318]">
+            <span className="text-[10.5px] font-medium text-[#B42318]">
               {criticalStatic} critical
             </span>
           )}
         </div>
       </div>
 
-      <div className="rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-3 py-1.5 shadow-card">
-        <div className="text-[11px] font-medium text-[#686868]">AI Findings</div>
-        <div className="mt-0.5 flex items-baseline justify-between gap-2">
-          <span className="font-mono text-[15px] font-semibold text-[#242424]">
+      <div className="min-w-0 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-2.5 py-1.5 shadow-card">
+        <div className="truncate text-[11px] font-medium text-[#686868]">AI Findings</div>
+        <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-1">
+          <span className="font-mono text-[14px] font-semibold text-[#242424] sm:text-[15px]">
             {aiDone ? aiCount : "Not analysed"}
           </span>
           {aiDone && (
-            <span className="text-[11px] font-medium text-[#A66B12]">
-              {highAi} high/critical
+            <span className="text-[10.5px] font-medium text-[#A66B12]">
+              {highAi} high/crit
             </span>
           )}
         </div>
       </div>
 
-      <div className="rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-3 py-1.5 shadow-card">
-        <div className="text-[11px] font-medium text-[#686868]">Tests Passed</div>
-        <div className="mt-0.5 flex items-baseline justify-between gap-2">
-          <span className="font-mono text-[15px] font-semibold text-[#242424]">
+      <div className="min-w-0 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-2.5 py-1.5 shadow-card">
+        <div className="truncate text-[11px] font-medium text-[#686868]">Tests Passed</div>
+        <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-1">
+          <span className="font-mono text-[14px] font-semibold text-[#242424] sm:text-[15px]">
             {hasRun && activeTestRun
               ? `${activeTestRun.passed}/${activeTestRun.total_tests}`
-              : "Not executed"}
+              : "Not run"}
           </span>
           {fixVerification && newlyPassing > 0 && (
-            <span className="text-[11px] font-medium text-[#237A45]">
-              +{newlyPassing} verified
+            <span className="text-[10.5px] font-medium text-[#237A45]">
+              +{newlyPassing} fixed
             </span>
           )}
         </div>
       </div>
 
-      <div className="rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-3 py-1.5 shadow-card">
-        <div className="text-[11px] font-medium text-[#686868]">Code Coverage</div>
-        <div className="mt-0.5 flex items-baseline justify-between gap-2">
-          <span className="font-mono text-[15px] font-semibold text-[#242424]">
+      <div className="min-w-0 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-2.5 py-1.5 shadow-card">
+        <div className="truncate text-[11px] font-medium text-[#686868]">Code Coverage</div>
+        <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-1">
+          <span className="font-mono text-[14px] font-semibold text-[#242424] sm:text-[15px]">
             {hasRun && activeTestRun && activeTestRun.coverage_percentage !== null
               ? `${activeTestRun.coverage_percentage.toFixed(1)}%`
-              : "Not executed"}
+              : "Unavailable"}
           </span>
           {typeof covDelta === "number" && (
             <span
-              className={`font-mono text-[11px] font-medium ${
+              className={`font-mono text-[10.5px] font-medium ${
                 covDelta >= 0 ? "text-[#237A45]" : "text-[#B42318]"
               }`}
             >
@@ -103,14 +103,14 @@ export function MetricStrip({
         </div>
       </div>
 
-      <div className="rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-3 py-1.5 shadow-card">
-        <div className="text-[11px] font-medium text-[#686868]">Learned Patterns</div>
-        <div className="mt-0.5 flex items-baseline justify-between gap-2">
-          <span className="font-mono text-[15px] font-semibold text-[#242424]">
+      <div className="col-span-2 min-w-0 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-2.5 py-1.5 shadow-card sm:col-span-1">
+        <div className="truncate text-[11px] font-medium text-[#686868]">Learned Patterns</div>
+        <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-1">
+          <span className="font-mono text-[14px] font-semibold text-[#242424] sm:text-[15px]">
             {learningStats ? learningStats.total_verified_patterns : 0}
           </span>
           {learningStats && learningStats.total_pattern_reuses > 0 && (
-            <span className="text-[11px] font-medium text-[#A34E2C]">
+            <span className="text-[10.5px] font-medium text-[#A34E2C]">
               {learningStats.total_pattern_reuses} reuses
             </span>
           )}

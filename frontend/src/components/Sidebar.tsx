@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import {
   BrainCircuit,
   ChartNoAxesCombined,
@@ -8,6 +9,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Play,
+  X,
 } from "lucide-react";
 import type { AIStatusResponse, RunnerStatusResponse } from "../types/api";
 
@@ -23,8 +25,11 @@ export type NavSection =
 interface SidebarProps {
   activeSection: NavSection;
   collapsed: boolean;
+  mobileOpen: boolean;
+  hasActiveProject: boolean;
   onSelectSection: (section: NavSection) => void;
   onToggleCollapse: () => void;
+  onCloseMobile: () => void;
   backendStatus: "checking" | "connected" | "unavailable";
   aiStatus: AIStatusResponse | null;
   runnerStatus: RunnerStatusResponse | null;
@@ -34,25 +39,38 @@ const NAV_ITEMS: Array<{
   id: NavSection;
   label: string;
   icon: typeof Home;
+  requiresProject?: boolean;
 }> = [
   { id: "overview", label: "Overview", icon: Home },
-  { id: "workspace", label: "Code Workspace", icon: Code2 },
-  { id: "ai_analysis", label: "AI Analysis", icon: BrainCircuit },
-  { id: "test_runner", label: "Test Runner", icon: Play },
-  { id: "fix_verification", label: "Fix Verification", icon: ClipboardCheck },
+  { id: "workspace", label: "Code Workspace", icon: Code2, requiresProject: true },
+  { id: "ai_analysis", label: "AI Analysis", icon: BrainCircuit, requiresProject: true },
+  { id: "test_runner", label: "Test Runner", icon: Play, requiresProject: true },
+  { id: "fix_verification", label: "Fix Verification", icon: ClipboardCheck, requiresProject: true },
   { id: "learning_memory", label: "Learning Memory", icon: Database },
-  { id: "quality_reports", label: "Quality Reports", icon: ChartNoAxesCombined },
+  { id: "quality_reports", label: "Quality Reports", icon: ChartNoAxesCombined, requiresProject: true },
 ];
 
 export function Sidebar({
   activeSection,
   collapsed,
+  mobileOpen,
+  hasActiveProject,
   onSelectSection,
   onToggleCollapse,
+  onCloseMobile,
   backendStatus,
   aiStatus,
   runnerStatus,
 }: SidebarProps) {
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCloseMobile();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileOpen, onCloseMobile]);
+
   const groqState =
     backendStatus === "checking"
       ? "Checking"
@@ -72,66 +90,82 @@ export function Sidebar({
         ? "Connected"
         : "Unavailable";
 
-  return (
-    <aside
-      className={`no-print flex shrink-0 flex-col justify-between border-r border-[#E4DED7] bg-[#F4F1ED] text-[#242424] transition-all duration-150 ${
-        collapsed ? "w-[56px]" : "w-[216px]"
-      }`}
-    >
+  const navContent = (isDrawer: boolean) => (
+    <div className="flex h-full flex-col justify-between">
       <div className="p-2">
         <div
-          className={`mb-2 flex items-center ${collapsed ? "justify-center" : "justify-between px-2"}`}
+          className={`mb-2 flex items-center ${
+            !isDrawer && collapsed ? "justify-center" : "justify-between px-2"
+          }`}
         >
-          {!collapsed && (
+          {(isDrawer || !collapsed) && (
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[#686868]">
-              Workspace
+              Navigation
             </span>
           )}
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="rounded-[6px] p-1.5 text-[#686868] transition-colors hover:bg-[#E4DED7]/60 hover:text-[#242424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A34E2C]"
-          >
-            {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" />
-            ) : (
-              <PanelLeftClose className="h-4 w-4" />
-            )}
-          </button>
+          {isDrawer ? (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              aria-label="Close navigation menu"
+              className="flex h-11 w-11 items-center justify-center rounded-[6px] text-[#686868] hover:bg-[#E4DED7]/60 hover:text-[#242424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A34E2C]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              className="rounded-[6px] p-1.5 text-[#686868] transition-colors hover:bg-[#E4DED7]/60 hover:text-[#242424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A34E2C]"
+            >
+              {collapsed ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )}
+            </button>
+          )}
         </div>
 
         <nav aria-label="Primary Navigation" className="space-y-0.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
+            const locked = Boolean(item.requiresProject && !hasActiveProject);
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => onSelectSection(item.id)}
-                title={item.label}
+                disabled={locked}
+                onClick={() => {
+                  onSelectSection(item.id);
+                  if (isDrawer) onCloseMobile();
+                }}
+                title={locked ? `${item.label} (import a project first)` : item.label}
                 aria-current={active ? "page" : undefined}
-                className={`flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-[13.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A34E2C] ${
-                  collapsed ? "justify-center" : ""
-                } ${
+                className={`flex w-full items-center gap-2.5 rounded-[6px] px-2.5 text-[13.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A34E2C] ${
+                  isDrawer ? "min-h-[44px] py-2" : "py-2"
+                } ${!isDrawer && collapsed ? "justify-center" : ""} ${
                   active
                     ? "bg-[#A34E2C] text-white"
-                    : "text-[#242424] hover:bg-[#E4DED7]/60"
+                    : locked
+                      ? "cursor-not-allowed text-[#686868]/50"
+                      : "text-[#242424] hover:bg-[#E4DED7]/60"
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                {!collapsed && <span className="truncate">{item.label}</span>}
+                {(isDrawer || !collapsed) && <span className="truncate">{item.label}</span>}
               </button>
             );
           })}
         </nav>
       </div>
 
-      {/* Compact System Health Footer (zero repeated branding) */}
+      {/* Compact System Health Footer */}
       <div className="border-t border-[#E4DED7] p-3">
-        {collapsed ? (
+        {!isDrawer && collapsed ? (
           <div
             className="flex flex-col items-center gap-2"
             title={`Groq: ${groqState} | Docker: ${dockerState} | Backend: ${apiState}`}
@@ -202,6 +236,32 @@ export function Sidebar({
           </div>
         )}
       </div>
-    </aside>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Desktop & Tablet Sidebar */}
+      <aside
+        className={`no-print hidden shrink-0 flex-col border-r border-[#E4DED7] bg-[#F4F1ED] text-[#242424] transition-all duration-150 md:flex ${
+          collapsed ? "w-[56px]" : "w-[216px]"
+        }`}
+      >
+        {navContent(false)}
+      </aside>
+
+      {/* Mobile Slide-Over Navigation Drawer */}
+      {mobileOpen && (
+        <div className="no-print fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true" aria-label="Navigation Drawer">
+          <div
+            className="fixed inset-0 bg-[#242424]/40 backdrop-blur-[1px]"
+            onClick={onCloseMobile}
+          />
+          <aside className="relative z-10 flex h-full w-64 max-w-[80vw] flex-col border-r border-[#E4DED7] bg-[#F4F1ED] text-[#242424] shadow-modal">
+            {navContent(true)}
+          </aside>
+        </div>
+      )}
+    </>
   );
 }

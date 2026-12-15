@@ -49,6 +49,7 @@ interface BottomPanelProps {
   onOpenFixVerification: () => void;
   onExportReport: (format: "markdown" | "json") => void;
   height?: number;
+  fullHeight?: boolean;
 }
 
 type BottomTabKey =
@@ -80,6 +81,7 @@ export function BottomPanel({
   onOpenFixVerification,
   onExportReport,
   height = 240,
+  fullHeight = false,
 }: BottomPanelProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [activeTab, setActiveTab] = useState<BottomTabKey>("execution");
@@ -116,9 +118,13 @@ export function BottomPanel({
 
   return (
     <section
-      style={collapsed ? undefined : { height: `${height}px` }}
-      className={`no-print flex shrink-0 flex-col border-t border-[#E4DED7] bg-[#FFFFFF] ${
-        collapsed ? "h-9" : ""
+      style={fullHeight ? undefined : collapsed ? undefined : { height: `${height}px` }}
+      className={`no-print flex shrink-0 flex-col bg-[#FFFFFF] ${
+        fullHeight
+          ? "min-h-0 flex-1"
+          : collapsed
+            ? "h-9 border-t border-[#E4DED7]"
+            : "border-t border-[#E4DED7]"
       }`}
     >
       <div className="flex h-9 shrink-0 items-center justify-between border-b border-[#E4DED7] bg-[#FAF8F5] px-3">
@@ -172,18 +178,20 @@ export function BottomPanel({
               Run Tests
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setCollapsed((v) => !v)}
-            aria-label={collapsed ? "Expand bottom console" : "Collapse bottom console"}
-            className="rounded p-1 text-[#686868] hover:bg-[#F4F1ED] hover:text-[#242424]"
-          >
-            {collapsed ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-          </button>
+          {!fullHeight && (
+            <button
+              type="button"
+              onClick={() => setCollapsed((v) => !v)}
+              aria-label={collapsed ? "Expand bottom console" : "Collapse bottom console"}
+              className="rounded p-1 text-[#686868] hover:bg-[#F4F1ED] hover:text-[#242424]"
+            >
+              {collapsed ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </button>
+          )}
         </div>
       </div>
 
-      {!collapsed && (
+      {(!collapsed || fullHeight) && (
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2.5 text-xs">
           {activeTab === "execution" && (
             <div className="grid h-full grid-cols-1 gap-3 lg:grid-cols-12">
@@ -597,7 +605,7 @@ export function BottomPanel({
                     <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#686868]">
                       Measured AST Metrics
                     </div>
-                    <div className="grid grid-cols-4 gap-2 font-mono text-xs">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 font-mono text-xs">
                       <div>
                         <div className="text-[10px] text-[#686868]">Py Files</div>
                         <div className="font-bold text-[#242424]">
@@ -628,7 +636,7 @@ export function BottomPanel({
                     <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#686868]">
                       Heuristic Quality Indicators
                     </div>
-                    <div className="grid grid-cols-4 gap-2 font-mono text-xs">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 font-mono text-xs">
                       <div>
                         <div className="text-[10px] text-[#686868]">Long Fns</div>
                         <div className="font-bold text-[#A66B12]">

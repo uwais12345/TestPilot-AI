@@ -70,7 +70,7 @@ export function ExecutionPermissionModal({
       aria-modal="true"
       aria-labelledby="exec-modal-title"
     >
-      <div className="w-full max-w-lg rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] shadow-modal">
+      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] shadow-modal">
         <div className="flex items-center justify-between border-b border-[#E4DED7] px-4 py-3">
           <div className="flex items-center gap-2">
             <Container className="h-4 w-4 text-[#A34E2C]" />

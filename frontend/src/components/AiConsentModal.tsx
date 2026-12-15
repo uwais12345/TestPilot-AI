@@ -54,7 +54,7 @@ export function AiConsentModal({
       aria-modal="true"
       aria-labelledby="ai-consent-title"
     >
-      <div className="w-full max-w-md rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] shadow-modal">
+      <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] shadow-modal">
         <div className="flex items-center justify-between border-b border-[#E4DED7] px-4 py-3">
           <div className="flex items-center gap-2">
             <BrainCircuit className="h-4 w-4 text-[#A34E2C]" />

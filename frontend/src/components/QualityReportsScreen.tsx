@@ -19,18 +19,18 @@ export function QualityReportsScreen({
 }: QualityReportsScreenProps) {
   if (!project) {
     return (
-      <div className="flex flex-1 items-center justify-center bg-[#FAF8F5] p-8 text-sm text-[#686868]">
+      <div className="flex flex-1 items-center justify-center bg-[#FAF8F5] p-6 text-center text-sm text-[#686868]">
         Import or load a project to view and export its consolidated SQLite quality report.
       </div>
     );
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-[#FAF8F5] p-6 print:bg-white print:p-0">
+    <div className="min-h-0 flex-1 overflow-y-auto bg-[#FAF8F5] p-4 sm:p-6 print:bg-white print:p-0">
       <div className="mx-auto max-w-5xl space-y-5">
-        <section className="no-print flex flex-wrap items-center justify-between gap-4 rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-5 shadow-card">
-          <div>
-            <h1 className="text-[22px] font-semibold text-[#242424]">Quality Reports</h1>
+        <section className="no-print flex flex-col gap-3 rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 sm:p-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between shadow-card">
+          <div className="min-w-0">
+            <h1 className="text-[20px] sm:text-[22px] font-semibold text-[#242424]">Quality Reports</h1>
             <p className="mt-1 text-xs text-[#686868]">
               Evidence-based report assembled from persisted SQLite analysis, testing, and
               verification tables for <strong>{project.name}</strong>.
@@ -41,7 +41,7 @@ export function QualityReportsScreen({
               type="button"
               disabled={isLoadingReport}
               onClick={onRefreshReport}
-              className="flex items-center gap-1.5 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#242424] hover:bg-[#F4F1ED] disabled:opacity-50"
+              className="flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#242424] hover:bg-[#F4F1ED] disabled:opacity-50"
             >
               {isLoadingReport ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -53,7 +53,7 @@ export function QualityReportsScreen({
             <button
               type="button"
               onClick={() => onExportReport("markdown")}
-              className="flex items-center gap-1.5 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#242424] hover:bg-[#F4F1ED]"
+              className="flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#242424] hover:bg-[#F4F1ED]"
             >
               <Download className="h-3.5 w-3.5 text-[#A34E2C]" />
               Markdown
@@ -61,7 +61,7 @@ export function QualityReportsScreen({
             <button
               type="button"
               onClick={() => onExportReport("json")}
-              className="flex items-center gap-1.5 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#242424] hover:bg-[#F4F1ED]"
+              className="flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#242424] hover:bg-[#F4F1ED]"
             >
               <Download className="h-3.5 w-3.5 text-[#A34E2C]" />
               JSON
@@ -69,7 +69,7 @@ export function QualityReportsScreen({
             <button
               type="button"
               onClick={() => window.print()}
-              className="flex items-center gap-1.5 rounded-[6px] bg-[#A34E2C] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#8D4023]"
+              className="flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-[6px] bg-[#A34E2C] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#8D4023]"
             >
               <Printer className="h-3.5 w-3.5" />
               Print / Save PDF
@@ -78,11 +78,19 @@ export function QualityReportsScreen({
         </section>
 
         {!qualityReport ? (
-          <div className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-8 text-center text-xs text-[#686868]">
-            {isLoadingReport
-              ? "Loading consolidated quality report..."
-              : "Click Refresh to compile report."}
-          </div>
+          isLoadingReport ? (
+            <div className="space-y-4 animate-pulse">
+              <div className="h-44 rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-5" />
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="h-36 rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-5" />
+                <div className="h-36 rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-5" />
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-8 text-center text-xs text-[#686868]">
+              Click Refresh to compile report.
+            </div>
+          )
         ) : (
           <div className="space-y-4 text-xs">
             {/* Print-only Header */}
@@ -96,7 +104,7 @@ export function QualityReportsScreen({
               </p>
             </div>
 
-            <section className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-5 shadow-card">
+            <section className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 sm:p-5 shadow-card">
               <h2 className="border-b border-[#E4DED7] pb-2 text-[16px] font-semibold text-[#242424]">
                 Executive Summary &amp; Project Overview
               </h2>
@@ -104,13 +112,13 @@ export function QualityReportsScreen({
                 {qualityReport.final_conclusion.evidence_based_summary}
               </p>
               <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div>
+                <div className="min-w-0">
                   <span className="text-[#686868]">Project</span>
-                  <div className="font-semibold text-[#242424]">
+                  <div className="truncate font-semibold text-[#242424]">
                     {qualityReport.project_overview.project_name}
                   </div>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <span className="text-[#686868]">Source &amp; Timestamp</span>
                   <div className="font-mono text-[#242424]">
                     {qualityReport.project_overview.source_type} ·{" "}
@@ -139,7 +147,7 @@ export function QualityReportsScreen({
             </section>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <section className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-5 shadow-card">
+              <section className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 sm:p-5 shadow-card">
                 <h2 className="border-b border-[#E4DED7] pb-2 text-[16px] font-semibold text-[#242424]">
                   Static &amp; Security Analysis ({qualityReport.static_analysis.total_findings})
                 </h2>
@@ -165,12 +173,12 @@ export function QualityReportsScreen({
                 </div>
               </section>
 
-              <section className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-5 shadow-card">
+              <section className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 sm:p-5 shadow-card">
                 <h2 className="border-b border-[#E4DED7] pb-2 text-[16px] font-semibold text-[#242424]">
                   AI Analysis ({qualityReport.ai_analysis.total_findings})
                 </h2>
                 <div className="mt-3 space-y-1.5">
-                  <div>
+                  <div className="break-words">
                     Model:{" "}
                     <code className="font-mono font-semibold text-[#A34E2C]">
                       {qualityReport.ai_analysis.model_used ?? "Not executed"}
@@ -191,7 +199,7 @@ export function QualityReportsScreen({
               </section>
             </div>
 
-            <section className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-5 shadow-card space-y-3">
+            <section className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 sm:p-5 shadow-card space-y-3">
               <h2 className="border-b border-[#E4DED7] pb-2 text-[16px] font-semibold text-[#242424]">
                 Testing, Coverage &amp; Sandbox Verification
               </h2>
@@ -231,19 +239,19 @@ export function QualityReportsScreen({
                   <div className="text-[#686868]">Source Integrity</div>
                   <div className="mt-0.5 flex items-center gap-1 font-semibold text-[#237A45]">
                     <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                    {qualityReport.security_and_integrity.original_source_integrity}
+                    <span className="break-words">{qualityReport.security_and_integrity.original_source_integrity}</span>
                   </div>
                 </div>
               </div>
 
               {qualityReport.fix_verification.available && qualityReport.fix_verification.unified_diff && (
-                <pre className="max-h-56 overflow-auto rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-3 font-mono text-[11px] text-[#242424]">
+                <pre className="max-h-56 max-w-full overflow-auto rounded-[6px] border border-[#E4DED7] bg-[#FAF8F5] p-3 font-mono text-[11px] text-[#242424]">
                   {qualityReport.fix_verification.unified_diff}
                 </pre>
               )}
             </section>
 
-            <section className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-5 shadow-card space-y-3">
+            <section className="rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] p-4 sm:p-5 shadow-card space-y-3">
               <h2 className="border-b border-[#E4DED7] pb-2 text-[16px] font-semibold text-[#242424]">
                 Remaining Risks &amp; Recommended Next Actions
               </h2>

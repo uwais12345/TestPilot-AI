@@ -37,6 +37,7 @@ interface IssuesPanelProps {
   onViewDiffInVerifier: () => void;
   onVerifyFixInVerifier: () => void;
   width?: number;
+  fullWidth?: boolean;
 }
 
 const CATEGORIES: Array<"All" | FindingCategory> = [
@@ -64,6 +65,7 @@ export function IssuesPanel({
   onViewDiffInVerifier,
   onVerifyFixInVerifier,
   width = 340,
+  fullWidth = false,
 }: IssuesPanelProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<"inspector" | "all">("inspector");
@@ -119,7 +121,7 @@ export function IssuesPanel({
     });
   };
 
-  if (collapsed) {
+  if (collapsed && !fullWidth) {
     return (
       <aside className="flex h-full w-10 shrink-0 flex-col items-center border-l border-[#E4DED7] bg-[#FFFFFF] py-3">
         <button
@@ -140,8 +142,10 @@ export function IssuesPanel({
 
   return (
     <aside
-      style={{ width: `${width}px` }}
-      className="flex h-full shrink-0 flex-col border-l border-[#E4DED7] bg-[#FFFFFF]"
+      style={fullWidth ? undefined : { width: `${width}px` }}
+      className={`flex h-full shrink-0 flex-col bg-[#FFFFFF] ${
+        fullWidth ? "w-full min-w-0" : "border-l border-[#E4DED7]"
+      }`}
     >
       <div className="border-b border-[#E4DED7] bg-[#FAF8F5] px-3 py-2">
         <div className="flex items-center justify-between gap-2">
@@ -169,15 +173,17 @@ export function IssuesPanel({
               All ({findings.length + aiFindings.length})
             </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setCollapsed(true)}
-            title="Collapse Inspector"
-            aria-label="Collapse Inspector"
-            className="rounded p-1 text-[#686868] hover:bg-[#F4F1ED] hover:text-[#242424]"
-          >
-            <PanelRightClose className="h-4 w-4" />
-          </button>
+          {!fullWidth && (
+            <button
+              type="button"
+              onClick={() => setCollapsed(true)}
+              title="Collapse Inspector"
+              aria-label="Collapse Inspector"
+              className="rounded p-1 text-[#686868] hover:bg-[#F4F1ED] hover:text-[#242424]"
+            >
+              <PanelRightClose className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
         <div className="mt-2 grid grid-cols-2 gap-1 rounded-[6px] border border-[#E4DED7] bg-[#FFFFFF] p-0.5">

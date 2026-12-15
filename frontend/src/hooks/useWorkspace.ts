@@ -48,15 +48,15 @@ export function useWorkspace() {
   const [summary, setSummary] = useState<AnalysisSummary | null>(null);
   const [selectedFinding, setSelectedFinding] = useState<Finding | null>(null);
 
-  // Phase 2 state
   const [aiStatus, setAiStatus] = useState<AIStatusResponse | null>(null);
   const [aiAnalysis, setAiAnalysis] = useState<AIAnalysisRunResponse | null>(null);
   const [selectedAiFinding, setSelectedAiFinding] = useState<AIFinding | null>(null);
   const [generatedTests, setGeneratedTests] = useState<GeneratedTest[]>([]);
   const [issueMode, setIssueMode] = useState<"static" | "ai">("static");
 
-  // Phase 3 state
-  const [backendStatus, setBackendStatus] = useState<"checking" | "connected" | "unavailable">("checking");
+  const [backendStatus, setBackendStatus] = useState<"checking" | "connected" | "unavailable">(
+    "checking"
+  );
   const [runnerStatus, setRunnerStatus] = useState<RunnerStatusResponse | null>(null);
   const [testRuns, setTestRuns] = useState<TestRunResponse[]>([]);
   const [activeTestRun, setActiveTestRun] = useState<TestRunResponse | null>(null);
@@ -65,8 +65,9 @@ export function useWorkspace() {
   const [learningPatterns, setLearningPatterns] = useState<LearningPattern[]>([]);
   const [learningStats, setLearningStats] = useState<LearningStats | null>(null);
   const [qualityReport, setQualityReport] = useState<ConsolidatedQualityReport | null>(null);
-  const [isLoadingReport, setIsLoadingReport] = useState(false);
 
+  const [isLoadingWorkspace, setIsLoadingWorkspace] = useState(false);
+  const [isLoadingReport, setIsLoadingReport] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isAiAnalyzing, setIsAiAnalyzing] = useState(false);
@@ -75,10 +76,21 @@ export function useWorkspace() {
   const [isDebugging, setIsDebugging] = useState(false);
   const [isVerifyingFix, setIsVerifyingFix] = useState(false);
   const [isLoadingFile, setIsLoadingFile] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  // Synchronous in-flight locks prevent duplicate requests from rapid clicks
+  const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
   const inFlightLocks = useRef<Set<string>>(new Set());
+
+  const notifySuccess = useCallback((msg: string) => {
+    setSuccessMessage(msg);
+  }, []);
+
+  useEffect(() => {
+    if (!successMessage) return;
+    const t = window.setTimeout(() => setSuccessMessage(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [successMessage]);
 
   const refreshLearning = useCallback(async () => {
     try {
@@ -152,6 +164,7 @@ export function useWorkspace() {
   const loadProjectWorkspace = useCallback(
     async (project: Project) => {
       setActiveProject(project);
+      setIsLoadingWorkspace(true);
       setSelectedFinding(null);
       setSelectedAiFinding(null);
       setSourceFile(null);
@@ -190,6 +203,8 @@ export function useWorkspace() {
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load project workspace.");
+      } finally {
+        setIsLoadingWorkspace(false);
       }
     },
     [openFile, refreshQualityReport, selectTestRun]
@@ -219,55 +234,67 @@ export function useWorkspace() {
   }, [refreshInitialData]);
 
   const handleLoadDemo = useCallback(async () => {
+    if (inFlightLocks.current.has("import")) return;
+    inFlightLocks.current.add("import");
     setIsImporting(true);
     setError(null);
     try {
       const project = await api.loadDemoProject();
       setProjects((prev) => [project, ...prev.filter((p) => p.id !== project.id)]);
       await loadProjectWorkspace(project);
+      notifySuccess(`Loaded "${project.name}" into an isolated workspace.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load demo project.");
     } finally {
+      inFlightLocks.current.delete("import");
       setIsImporting(false);
     }
-  }, [loadProjectWorkspace]);
+  }, [loadProjectWorkspace, notifySuccess]);
 
   const handleUploadZip = useCallback(
     async (file: File) => {
+      if (inFlightLocks.current.has("import")) return false;
+      inFlightLocks.current.add("import");
       setIsImporting(true);
       setError(null);
       try {
         const project = await api.uploadProjectZip(file);
         setProjects((prev) => [project, ...prev]);
         await loadProjectWorkspace(project);
+        notifySuccess(`Imported "${project.name}" from ZIP archive.`);
         return true;
       } catch (err) {
         setError(err instanceof Error ? err.message : "ZIP upload failed.");
         return false;
       } finally {
+        inFlightLocks.current.delete("import");
         setIsImporting(false);
       }
     },
-    [loadProjectWorkspace]
+    [loadProjectWorkspace, notifySuccess]
   );
 
   const handleImportGitHub = useCallback(
     async (repoUrl: string) => {
+      if (inFlightLocks.current.has("import")) return false;
+      inFlightLocks.current.add("import");
       setIsImporting(true);
       setError(null);
       try {
         const project = await api.importGitHubRepo(repoUrl);
         setProjects((prev) => [project, ...prev]);
         await loadProjectWorkspace(project);
+        notifySuccess(`Cloned "${project.name}" from GitHub.`);
         return true;
       } catch (err) {
         setError(err instanceof Error ? err.message : "GitHub import failed.");
         return false;
       } finally {
+        inFlightLocks.current.delete("import");
         setIsImporting(false);
       }
     },
-    [loadProjectWorkspace]
+    [loadProjectWorkspace, notifySuccess]
   );
 
   const handleRunAnalysis = useCallback(async () => {
@@ -284,25 +311,27 @@ export function useWorkspace() {
       setProjects((prev) =>
         prev.map((p) => (p.id === activeProject.id ? { ...p, status: "analyzed" } : p))
       );
+      await refreshQualityReport(activeProject.id);
       if (result.findings.length > 0) {
         const first = result.findings[0];
         setSelectedFinding(first);
         setSelectedAiFinding(null);
         await openFile(activeProject.id, first.file_path);
       }
+      notifySuccess(`Static scan finished with ${result.findings.length} finding(s).`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Static analysis failed.");
       try {
         const failedSummary = await api.getSummary(activeProject.id);
         setSummary(failedSummary);
       } catch {
-        // Ignore
+        // Preserve prior state
       }
     } finally {
       inFlightLocks.current.delete("static");
       setIsAnalyzing(false);
     }
-  }, [activeProject, openFile]);
+  }, [activeProject, notifySuccess, openFile, refreshQualityReport]);
 
   const handleRunAiAnalysis = useCallback(async () => {
     if (!activeProject || inFlightLocks.current.has("ai")) return;
@@ -314,19 +343,21 @@ export function useWorkspace() {
       setAiAnalysis(result);
       setIssueMode("ai");
       await refreshLearning();
+      await refreshQualityReport(activeProject.id);
       if (result.findings.length > 0) {
         const first = result.findings[0];
         setSelectedAiFinding(first);
         setSelectedFinding(null);
         await openFile(activeProject.id, first.file_path);
       }
+      notifySuccess(`AI analysis completed (${result.findings.length} findings).`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Groq AI analysis failed.");
     } finally {
       inFlightLocks.current.delete("ai");
       setIsAiAnalyzing(false);
     }
-  }, [activeProject, openFile, refreshLearning]);
+  }, [activeProject, notifySuccess, openFile, refreshLearning, refreshQualityReport]);
 
   const handleGenerateTests = useCallback(
     async (targetFile?: string | null) => {
@@ -335,9 +366,11 @@ export function useWorkspace() {
       setIsGeneratingTests(true);
       setError(null);
       try {
-        await api.generateTests(activeProject.id, targetFile);
+        const created = await api.generateTests(activeProject.id, targetFile);
         const listResp = await api.listGeneratedTests(activeProject.id);
         setGeneratedTests(listResp.tests);
+        await refreshQualityReport(activeProject.id);
+        notifySuccess(`Generated ${created.total_tests} Pytest suite(s).`);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Pytest generation failed.");
       } finally {
@@ -345,12 +378,13 @@ export function useWorkspace() {
         setIsGeneratingTests(false);
       }
     },
-    [activeProject]
+    [activeProject, notifySuccess, refreshQualityReport]
   );
 
   const handleRunTestsInSandbox = useCallback(
     async (selectedTestIds: string[], includeExistingTests: boolean, permissionGranted: boolean) => {
-      if (!activeProject) return false;
+      if (!activeProject || inFlightLocks.current.has("runtests")) return false;
+      inFlightLocks.current.add("runtests");
       setIsRunningTests(true);
       setError(null);
       setFixVerification(null);
@@ -364,26 +398,30 @@ export function useWorkspace() {
         );
         setTestRuns((prev) => [run, ...prev]);
         setActiveTestRun(run);
+        await refreshQualityReport(activeProject.id);
+        notifySuccess(`Docker run finished: ${run.passed}/${run.total_tests} passed.`);
         return true;
       } catch (err) {
         setError(err instanceof Error ? err.message : "Docker test execution failed.");
         return false;
       } finally {
+        inFlightLocks.current.delete("runtests");
         setIsRunningTests(false);
       }
     },
-    [activeProject]
+    [activeProject, notifySuccess, refreshQualityReport]
   );
 
   const handleDebugTestRun = useCallback(
-    async (runId: string, sourceSharingConsent: boolean) => {
+    async (runId: string, sourceSharingConsent: boolean, testResultId?: string | null) => {
       if (inFlightLocks.current.has("debug")) return;
       inFlightLocks.current.add("debug");
       setIsDebugging(true);
       setError(null);
       try {
-        const res = await api.debugTestRun(runId, sourceSharingConsent);
+        const res = await api.debugTestRun(runId, sourceSharingConsent, testResultId);
         setDebugAnalysis(res);
+        notifySuccess(`Generated ${res.proposals.length} debugging fix proposal(s).`);
       } catch (err) {
         setError(err instanceof Error ? err.message : "AI failure debugging failed.");
       } finally {
@@ -391,7 +429,7 @@ export function useWorkspace() {
         setIsDebugging(false);
       }
     },
-    []
+    [notifySuccess]
   );
 
   const handleVerifyFixInSandbox = useCallback(
@@ -416,6 +454,8 @@ export function useWorkspace() {
         const runs = await api.listTestRuns(activeProject.id);
         setTestRuns(runs);
         await refreshLearning();
+        await refreshQualityReport(activeProject.id);
+        notifySuccess(`Sandbox verification: ${res.verification_status}.`);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Sandbox fix verification failed.");
       } finally {
@@ -423,28 +463,32 @@ export function useWorkspace() {
         setIsVerifyingFix(false);
       }
     },
-    [activeProject, activeTestRun, refreshLearning]
+    [activeProject, activeTestRun, notifySuccess, refreshLearning, refreshQualityReport]
   );
 
   const handleLearningFeedback = useCallback(
     async (patternId: string, feedback: "accepted" | "rejected") => {
+      if (inFlightLocks.current.has(`fb-${patternId}`)) return;
+      inFlightLocks.current.add(`fb-${patternId}`);
       setError(null);
       try {
         await api.submitLearningFeedback(patternId, feedback);
         await refreshLearning();
+        notifySuccess(`Marked learning pattern as ${feedback}.`);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to update learning feedback.");
+        setError(err instanceof Error ? err.message : "Failed to save pattern feedback.");
+      } finally {
+        inFlightLocks.current.delete(`fb-${patternId}`);
       }
     },
-    [refreshLearning]
+    [notifySuccess, refreshLearning]
   );
 
   const handleSelectFinding = useCallback(
     async (finding: Finding) => {
       setSelectedFinding(finding);
       setSelectedAiFinding(null);
-      setIssueMode("static");
-      if (activeProject && selectedFilePath !== finding.file_path) {
+      if (activeProject && finding.file_path !== selectedFilePath) {
         await openFile(activeProject.id, finding.file_path);
       }
     },
@@ -455,8 +499,7 @@ export function useWorkspace() {
     async (finding: AIFinding) => {
       setSelectedAiFinding(finding);
       setSelectedFinding(null);
-      setIssueMode("ai");
-      if (activeProject && selectedFilePath !== finding.file_path) {
+      if (activeProject && finding.file_path !== selectedFilePath) {
         await openFile(activeProject.id, finding.file_path);
       }
     },
@@ -490,8 +533,10 @@ export function useWorkspace() {
     learningPatterns,
     learningStats,
     qualityReport,
+    isLoadingWorkspace,
     isLoadingReport,
     refreshQualityReport,
+    refreshInitialData,
     isImporting,
     isAnalyzing,
     isAiAnalyzing,
@@ -502,6 +547,8 @@ export function useWorkspace() {
     isLoadingFile,
     error,
     setError,
+    successMessage,
+    setSuccessMessage,
     loadProjectWorkspace,
     openFile,
     handleLoadDemo,

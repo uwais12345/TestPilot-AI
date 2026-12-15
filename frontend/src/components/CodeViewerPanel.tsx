@@ -278,10 +278,16 @@ export function CodeViewerPanel({
 
   if (isLoadingFile) {
     return (
-      <main className="flex flex-1 items-center justify-center bg-[#FFFFFF] text-[#686868]">
-        <div className="flex items-center gap-2 text-xs font-medium">
-          <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#E4DED7] border-t-[#A34E2C]" />
-          Loading source file...
+      <main className="flex flex-1 flex-col gap-3 bg-[#FFFFFF] p-4">
+        <div className="h-6 w-48 animate-pulse rounded bg-[#F4F1ED]" />
+        <div className="space-y-2">
+          {Array.from({ length: 12 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-4 animate-pulse rounded bg-[#FAF8F5]"
+              style={{ width: `${55 + ((i * 13) % 40)}%` }}
+            />
+          ))}
         </div>
       </main>
     );

@@ -280,7 +280,7 @@ export function PipelineModal({
       aria-modal="true"
       aria-labelledby="pipeline-modal-title"
     >
-      <div className="w-full max-w-2xl rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] shadow-modal">
+      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[8px] border border-[#E4DED7] bg-[#FFFFFF] shadow-modal">
         <div className="flex items-center justify-between border-b border-[#E4DED7] px-4 py-3">
           <div>
             <h2 id="pipeline-modal-title" className="text-sm font-semibold text-[#242424]">
@@ -412,12 +412,12 @@ export function PipelineModal({
           </div>
 
           {/* Footer Controls */}
-          <div className="flex items-center justify-between pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <span className="flex items-center gap-1.5 font-mono text-[11.5px] text-[#686868]">
               <Clock className="h-3.5 w-3.5" />
               Elapsed: {elapsedSec}s
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {failedFromIdx !== null && !running && (
                 <button
                   type="button"
