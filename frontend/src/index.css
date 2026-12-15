@@ -2,12 +2,56 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --tp-page-bg: #FFF1E8;
+  --tp-sidebar-bg: #9A4A2A;
+  --tp-header-bg: #9A4A2A;
+  --tp-accent: #EE8654;
+  --tp-primary: #BF5428;
+  --tp-primary-hover: #A94420;
+  --tp-primary-text: #FFFFFF;
+  --tp-card-bg: #FFF8F3;
+  --tp-editor-bg: #FFFCF9;
+  --tp-border: #F0DDD1;
+  --tp-text-primary: #2A1A14;
+  --tp-text-secondary: #8A7870;
+  --tp-text-muted: #756159;
+  --tp-sidebar-text: #FFF8F3;
+  --tp-sidebar-active: #BF5428;
+  --tp-selected-file: #FBE2D0;
+  --tp-hover-bg: #FCE8DB;
+  --tp-success: #166534;
+  --tp-success-bg: #E8F4E8;
+  --tp-critical: #B91C1C;
+  --tp-critical-bg: #FEE2E2;
+  --tp-high: #B45309;
+  --tp-high-bg: #FFEDD5;
+  --tp-medium: #92400E;
+  --tp-medium-bg: #FEF3C7;
+  --tp-low: #1D4ED8;
+  --tp-low-bg: #DBEAFE;
+  --tp-info: #475569;
+  --tp-info-bg: #F1F5F9;
+}
+
 @layer base {
   html,
   body,
   #root {
     height: 100%;
     overflow: hidden;
+    background-color: var(--tp-page-bg);
+    color: var(--tp-text-primary);
+    font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--tp-primary);
+    outline-offset: 2px;
   }
 
   ::-webkit-scrollbar {
@@ -16,15 +60,36 @@
   }
 
   ::-webkit-scrollbar-track {
-    background: #101319;
+    background: #FFF1E8;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #262d3d;
+    background: #DEC4B4;
     border-radius: 4px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #343d52;
+    background: #C9A48F;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}
+
+@media print {
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  .no-print {
+    display: none !important;
   }
 }

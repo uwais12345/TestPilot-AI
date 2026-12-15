@@ -7,6 +7,8 @@ import {
   Folder,
   FolderOpen,
   Package,
+  Search,
+  X,
 } from "lucide-react";
 import type { DependencyItem, FileTreeNode, Finding } from "../types/api";
 
@@ -20,20 +22,45 @@ interface FileExplorerPanelProps {
   onSelectFile: (path: string) => void;
 }
 
+function filterTree(nodes: FileTreeNode[], query: string): FileTreeNode[] {
+  if (!query) return nodes;
+  const q = query.toLowerCase();
+  const result: FileTreeNode[] = [];
+  for (const node of nodes) {
+    if (node.type === "file") {
+      if (node.name.toLowerCase().includes(q) || node.path.toLowerCase().includes(q)) {
+        result.push(node);
+      }
+    } else {
+      const filteredChildren = filterTree(node.children, query);
+      if (filteredChildren.length > 0 || node.name.toLowerCase().includes(q)) {
+        result.push({
+          ...node,
+          children: filteredChildren,
+        });
+      }
+    }
+  }
+  return result;
+}
+
 function TreeNodeItem({
   node,
   depth,
   selectedFilePath,
   findingsByFile,
   onSelectFile,
+  forceExpanded,
 }: {
   node: FileTreeNode;
   depth: number;
   selectedFilePath: string | null;
   findingsByFile: Map<string, number>;
   onSelectFile: (path: string) => void;
+  forceExpanded: boolean;
 }) {
   const [expanded, setExpanded] = useState(true);
+  const isExpanded = forceExpanded || expanded;
 
   if (node.type === "directory") {
     return (
@@ -42,21 +69,21 @@ function TreeNodeItem({
           type="button"
           onClick={() => setExpanded((v) => !v)}
           style={{ paddingLeft: `${depth * 12 + 8}px` }}
-          className="flex w-full items-center gap-1.5 py-1 pr-2 text-left text-xs text-slate-300 hover:bg-charcoal-800/70"
+          className="flex w-full items-center gap-1.5 py-1 pr-2 text-left text-xs text-[#2A1A14] transition-colors hover:bg-[#FCE8DB]"
         >
-          {expanded ? (
-            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+          {isExpanded ? (
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#8A7870]" />
           ) : (
-            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#8A7870]" />
           )}
-          {expanded ? (
-            <FolderOpen className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
+          {isExpanded ? (
+            <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#BF5428]" />
           ) : (
-            <Folder className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
+            <Folder className="h-3.5 w-3.5 shrink-0 text-[#BF5428]" />
           )}
           <span className="truncate font-medium">{node.name}</span>
         </button>
-        {expanded &&
+        {isExpanded &&
           node.children.map((child) => (
             <TreeNodeItem
               key={child.path}
@@ -65,6 +92,7 @@ function TreeNodeItem({
               selectedFilePath={selectedFilePath}
               findingsByFile={findingsByFile}
               onSelectFile={onSelectFile}
+              forceExpanded={forceExpanded}
             />
           ))}
       </div>
@@ -80,35 +108,28 @@ function TreeNodeItem({
       type="button"
       onClick={() => onSelectFile(node.path)}
       style={{ paddingLeft: `${depth * 12 + 22}px` }}
-      className={`flex w-full items-center justify-between gap-2 py-1 pr-2 text-left text-xs transition ${
+      className={`flex w-full items-center justify-between gap-2 py-1 pr-2 text-left text-xs transition-colors ${
         isSelected
-          ? "bg-indigo-600/20 text-indigo-200 border-r-2 border-indigo-400"
-          : "text-slate-300 hover:bg-charcoal-800/70"
+          ? "border-r-2 border-[#BF5428] bg-[#FBE2D0] font-medium text-[#2A1A14]"
+          : "text-[#2A1A14] hover:bg-[#FCE8DB]"
       }`}
     >
       <span className="flex min-w-0 items-center gap-1.5">
         {isPython ? (
-          <FileCode2 className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+          <FileCode2 className="h-3.5 w-3.5 shrink-0 text-[#075985]" />
         ) : (
-          <FileText className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+          <FileText className="h-3.5 w-3.5 shrink-0 text-[#8A7870]" />
         )}
         <span className="truncate font-mono text-[11.5px]">{node.name}</span>
       </span>
       {issueCount > 0 && (
-        <span className="shrink-0 rounded bg-amber-500/20 px-1.5 py-0.2 text-[10px] font-semibold text-amber-300">
+        <span className="shrink-0 rounded bg-[#FFEDD5] px-1.5 py-0.5 text-[10px] font-semibold text-[#B45309]">
           {issueCount}
         </span>
       )}
     </button>
   );
 }
-
-const DEP_BADGE: Record<DependencyItem["category"], string> = {
-  external: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",
-  declared: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-  internal: "bg-sky-500/15 text-sky-300 border-sky-500/30",
-  stdlib: "bg-slate-500/15 text-slate-400 border-slate-600/40",
-};
 
 export function FileExplorerPanel({
   tree,
@@ -119,7 +140,8 @@ export function FileExplorerPanel({
   dependencies,
   onSelectFile,
 }: FileExplorerPanelProps) {
-  const [depsOpen, setDepsOpen] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [depsExpanded, setDepsExpanded] = useState(true);
 
   const findingsByFile = useMemo(() => {
     const map = new Map<string, number>();
@@ -129,24 +151,74 @@ export function FileExplorerPanel({
     return map;
   }, [findings]);
 
+  const filteredTree = useMemo(
+    () => filterTree(tree, searchQuery.trim()),
+    [tree, searchQuery]
+  );
+
+  const groupedDeps = useMemo(() => {
+    const groups: Record<string, DependencyItem[]> = {
+      external: [],
+      declared: [],
+      stdlib: [],
+      internal: [],
+    };
+    for (const dep of dependencies) {
+      if (groups[dep.category]) {
+        groups[dep.category].push(dep);
+      }
+    }
+    return groups;
+  }, [dependencies]);
+
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-charcoal-700 bg-charcoal-900">
-      <div className="flex items-center justify-between border-b border-charcoal-700 px-3 py-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-          Explorer
-        </span>
-        <span className="text-[11px] text-slate-500">
-          {pythonFiles} py / {totalFiles} files
-        </span>
+    <aside className="flex h-full w-[240px] shrink-0 flex-col border-r border-[#F0DDD1] bg-[#FFF8F3]">
+      {/* Explorer Header + Search */}
+      <div className="border-b border-[#F0DDD1] px-3 py-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#756159]">
+            EXPLORER
+          </span>
+          <span className="text-[10.5px] font-medium text-[#756159]">
+            {pythonFiles} py · {totalFiles} total
+          </span>
+        </div>
+
+        <div className="relative mt-2">
+          <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#8A7870]" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search files..."
+            aria-label="Search files"
+            className="w-full rounded-[6px] border border-[#F0DDD1] bg-[#FFFCF9] py-1 pl-6 pr-6 text-[11.5px] text-[#2A1A14] placeholder:text-[#8A7870] focus:border-[#BF5428] focus:outline-none"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              aria-label="Clear file search"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#8A7870] hover:bg-[#FCE8DB] hover:text-[#2A1A14]"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto py-1">
+      {/* Independent scrolling file tree */}
+      <div className="min-h-0 flex-1 overflow-y-auto py-1.5">
         {tree.length === 0 ? (
-          <div className="px-3 py-6 text-center text-xs text-slate-500">
-            Import a project or load the demo workspace to inspect files.
+          <div className="px-3 py-6 text-center text-xs text-[#756159]">
+            No project loaded.
+          </div>
+        ) : filteredTree.length === 0 ? (
+          <div className="px-3 py-6 text-center text-xs text-[#756159]">
+            No files match "{searchQuery}".
           </div>
         ) : (
-          tree.map((node) => (
+          filteredTree.map((node) => (
             <TreeNodeItem
               key={node.path}
               node={node}
@@ -154,52 +226,72 @@ export function FileExplorerPanel({
               selectedFilePath={selectedFilePath}
               findingsByFile={findingsByFile}
               onSelectFile={onSelectFile}
+              forceExpanded={Boolean(searchQuery.trim())}
             />
           ))
         )}
       </div>
 
-      <div className="border-t border-charcoal-700">
+      {/* Collapsible Dependencies section */}
+      <div className="border-t border-[#F0DDD1] bg-[#FFF8F3]">
         <button
           type="button"
-          onClick={() => setDepsOpen((v) => !v)}
-          className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-charcoal-800/60"
+          onClick={() => setDepsExpanded((v) => !v)}
+          className="flex w-full items-center justify-between px-3 py-2 text-left transition-colors hover:bg-[#FCE8DB]"
         >
-          <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            <Package className="h-3.5 w-3.5 text-indigo-400" />
-            Dependencies ({dependencies.length})
+          <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#756159]">
+            {depsExpanded ? (
+              <ChevronDown className="h-3.5 w-3.5 text-[#8A7870]" />
+            ) : (
+              <ChevronRight className="h-3.5 w-3.5 text-[#8A7870]" />
+            )}
+            <Package className="h-3.5 w-3.5 text-[#BF5428]" />
+            Dependencies
           </span>
-          {depsOpen ? (
-            <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
-          ) : (
-            <ChevronRight className="h-3.5 w-3.5 text-slate-500" />
-          )}
+          <span className="rounded bg-[#FBE2D0] px-1.5 py-0.5 text-[10px] font-semibold text-[#9A4A2A]">
+            {dependencies.length}
+          </span>
         </button>
 
-        {depsOpen && (
-          <div className="max-h-48 overflow-y-auto border-t border-charcoal-800 px-2.5 py-2">
+        {depsExpanded && (
+          <div className="max-h-44 overflow-y-auto border-t border-[#F0DDD1] px-3 py-2">
             {dependencies.length === 0 ? (
-              <p className="text-[11px] text-slate-500">
-                Run analysis to extract internal, external, and declared dependencies.
+              <p className="text-[11px] text-[#756159]">
+                Run static analysis to inspect dependencies.
               </p>
             ) : (
-              <div className="space-y-1">
-                {dependencies.map((dep, idx) => (
-                  <div
-                    key={`${dep.category}-${dep.name}-${dep.source}-${idx}`}
-                    className="flex items-center justify-between gap-2 rounded bg-charcoal-950/60 px-2 py-1 text-[11px]"
-                  >
-                    <span className="truncate font-mono text-slate-200" title={`${dep.name} (${dep.source})`}>
-                      {dep.name}
-                      {dep.spec ? <span className="text-slate-500"> {dep.spec}</span> : null}
-                    </span>
-                    <span
-                      className={`shrink-0 rounded border px-1.5 py-0.2 text-[9.5px] font-medium uppercase ${DEP_BADGE[dep.category]}`}
-                    >
-                      {dep.category}
-                    </span>
-                  </div>
-                ))}
+              <div className="space-y-2.5 text-[11px]">
+                {(["declared", "external", "internal", "stdlib"] as const).map((cat) => {
+                  const items = groupedDeps[cat];
+                  if (!items || items.length === 0) return null;
+                  const unique = Array.from(
+                    new Map(items.map((item) => [item.name, item])).values()
+                  );
+                  return (
+                    <div key={cat}>
+                      <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[#756159]">
+                        {cat} ({unique.length})
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {unique.slice(0, 14).map((dep) => (
+                          <span
+                            key={`${cat}-${dep.name}`}
+                            title={`${dep.source}${dep.spec ? ` (${dep.spec})` : ""}`}
+                            className={`rounded border px-1.5 py-0.5 font-mono text-[10.5px] ${
+                              cat === "external" || cat === "declared"
+                                ? "border-[#C7DEC7] bg-[#E8F4E8] text-[#166534]"
+                                : cat === "internal"
+                                  ? "border-[#BFDBFE] bg-[#DBEAFE] text-[#1D4ED8]"
+                                  : "border-[#F0DDD1] bg-[#FFF1E8] text-[#756159]"
+                            }`}
+                          >
+                            {dep.name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

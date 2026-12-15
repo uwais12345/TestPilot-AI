@@ -4,18 +4,30 @@ export default {
   theme: {
     extend: {
       colors: {
-        charcoal: {
-          950: "#0b0d11",
-          900: "#101319",
-          850: "#151922",
-          800: "#1b202b",
-          700: "#262d3d",
-          600: "#343d52",
+        tp: {
+          page: "#FFF1E8",
+          sidebar: "#9A4A2A",
+          header: "#9A4A2A",
+          accent: "#EE8654",
+          primary: "#BF5428",
+          primaryHover: "#A94420",
+          card: "#FFF8F3",
+          editor: "#FFFCF9",
+          border: "#F0DDD1",
+          text: "#2A1A14",
+          secondary: "#8A7870",
+          muted: "#756159",
+          selectedFile: "#FBE2D0",
+          hover: "#FCE8DB",
         },
       },
       fontFamily: {
-        sans: ["Inter", "Segoe UI", "system-ui", "sans-serif"],
-        mono: ["JetBrains Mono", "Cascadia Code", "Fira Code", "Consolas", "monospace"],
+        sans: ["Inter", "Segoe UI", "system-ui", "-apple-system", "sans-serif"],
+        mono: ["JetBrains Mono", "Consolas", "Fira Code", "monospace"],
+      },
+      boxShadow: {
+        card: "0 1px 3px rgba(42, 26, 20, 0.05)",
+        modal: "0 12px 40px rgba(42, 26, 20, 0.15)",
       },
     },
   },

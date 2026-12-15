@@ -1,19 +1,18 @@
 import {
-  Container,
-  FlaskConical,
-  FolderGit2,
+  FolderArchive,
+  GitBranch,
   Loader2,
   Play,
   ShieldCheck,
   Sparkles,
   Upload,
-  Wand2,
 } from "lucide-react";
 import type { AIStatusResponse, Project, RunnerStatusResponse } from "../types/api";
 
 interface TopBarProps {
   projects: Project[];
   activeProject: Project | null;
+  backendStatus: "checking" | "connected" | "unavailable";
   aiStatus: AIStatusResponse | null;
   runnerStatus: RunnerStatusResponse | null;
   isImporting: boolean;
@@ -25,16 +24,14 @@ interface TopBarProps {
   isVerifyingFix: boolean;
   onSelectProject: (project: Project) => void;
   onOpenImportModal: () => void;
-  onOpenRunTestsModal: () => void;
-  onLoadDemo: () => void;
-  onRunAnalysis: () => void;
   onRunAiAnalysis: () => void;
-  onGenerateTests: () => void;
+  onRunStaticAnalysis: () => void;
 }
 
 export function TopBar({
   projects,
   activeProject,
+  backendStatus,
   aiStatus,
   runnerStatus,
   isImporting,
@@ -46,11 +43,8 @@ export function TopBar({
   isVerifyingFix,
   onSelectProject,
   onOpenImportModal,
-  onOpenRunTestsModal,
-  onLoadDemo,
-  onRunAnalysis,
   onRunAiAnalysis,
-  onGenerateTests,
+  onRunStaticAnalysis,
 }: TopBarProps) {
   const busy =
     isImporting ||
@@ -62,196 +56,156 @@ export function TopBar({
     isVerifyingFix;
 
   const dockerReady = Boolean(runnerStatus?.docker_available && runnerStatus?.image_ready);
+  const groqReady = Boolean(aiStatus?.connected);
+  const allReady = backendStatus === "connected" && groqReady && dockerReady;
 
-  const statusLabel = isRunningTests
-    ? "Running Docker Tests..."
+  const statusText = isRunningTests
+    ? "Running Docker Tests"
     : isVerifyingFix
-      ? "Verifying Fix..."
+      ? "Verifying Fix"
       : isDebugging
-        ? "Debugging..."
-        : isAnalyzing
-          ? "Static Scan..."
-          : isAiAnalyzing
-            ? "AI Reasoning..."
+        ? "Debugging"
+        : isAiAnalyzing
+          ? "AI Analysing"
+          : isAnalyzing
+            ? "Static Scanning"
             : isGeneratingTests
-              ? "Generating Tests..."
+              ? "Generating Tests"
               : isImporting
-                ? "Importing..."
+                ? "Importing"
                 : activeProject
                   ? activeProject.status === "analyzed"
-                    ? "Analyzed"
-                    : "Imported"
-                  : "Idle";
+                    ? "Analysed"
+                    : activeProject.status === "analysis_failed"
+                      ? "Scan Failed"
+                      : "Imported"
+                  : "No Project";
 
-  const statusColor = busy
-    ? "bg-indigo-500/20 text-indigo-300 border-indigo-500/40"
-    : activeProject?.status === "analyzed"
-      ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/40"
-      : "bg-charcoal-800 text-slate-400 border-charcoal-700";
+  const SourceIcon =
+    activeProject?.source_type === "github"
+      ? GitBranch
+      : activeProject?.source_type === "zip"
+        ? FolderArchive
+        : Play;
 
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between border-b border-charcoal-700 bg-charcoal-900 px-3">
-      <div className="flex items-center gap-2.5">
-        <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-indigo-600 text-white shadow-sm">
-            <ShieldCheck className="h-4 w-4" />
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-sm font-semibold tracking-tight text-slate-100">
+    <header className="no-print flex h-16 shrink-0 items-center justify-between border-b border-[#843D21] bg-[#9A4A2A] px-4 text-[#FFF8F3]">
+      {/* Left: Original TestPilot AI Shield Logo + Brand */}
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#EE8654]/50 bg-[#BF5428] text-white shadow-sm">
+          <ShieldCheck className="h-5 w-5" />
+        </div>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="text-[22px] font-bold leading-tight tracking-tight text-[#FFF8F3]">
               TestPilot AI
             </span>
-            <span className="rounded border border-indigo-500/30 bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-indigo-300">
-              v1.0
+            <span className="rounded-md border border-[#FFF8F3]/25 bg-[#BF5428] px-1.5 py-0.5 text-[11px] font-semibold text-white">
+              v1.0.0
             </span>
           </div>
+          <p className="truncate text-[12px] text-[#FCE8DB]/85">
+            AI Software Quality Engineering
+          </p>
         </div>
-
-        <div className="h-5 w-px bg-charcoal-700" />
-
-        {projects.length > 0 ? (
-          <div className="flex items-center gap-1.5">
-            <FolderGit2 className="h-3.5 w-3.5 text-slate-400" />
-            <select
-              aria-label="Select Project"
-              value={activeProject?.id ?? ""}
-              onChange={(e) => {
-                const match = projects.find((p) => p.id === e.target.value);
-                if (match) onSelectProject(match);
-              }}
-              className="max-w-[180px] rounded border border-charcoal-700 bg-charcoal-850 px-2 py-1 text-xs font-medium text-slate-200 focus:border-indigo-500 focus:outline-none"
-            >
-              {!activeProject && <option value="">Select workspace...</option>}
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.source_type})
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : (
-          <span className="text-xs text-slate-500">No project loaded</span>
-        )}
       </div>
 
-      <div className="flex items-center gap-1.5">
-        {runnerStatus && (
-          <span
-            title={
-              dockerReady
-                ? `Docker ${runnerStatus.docker_version || ""} ready (${runnerStatus.runner_image})`
-                : runnerStatus.error || "Docker unavailable"
-            }
-            className={`hidden items-center gap-1 rounded border px-2 py-0.5 text-[10.5px] 2xl:flex ${
-              dockerReady
-                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                : "border-rose-500/30 bg-rose-500/10 text-rose-300"
-            }`}
-          >
-            <Container className="h-3 w-3" />
-            {dockerReady ? "Docker Ready" : "Docker Unavailable"}
-          </span>
+      {/* Center: Project Selector + Source Icon + Actual Status */}
+      <div className="hidden items-center gap-2.5 rounded-lg border border-[#FFF8F3]/20 bg-[#843D21]/60 px-3 py-1.5 lg:flex">
+        {activeProject ? (
+          <SourceIcon className="h-4 w-4 shrink-0 text-[#FCE8DB]" />
+        ) : (
+          <FolderArchive className="h-4 w-4 shrink-0 text-[#FCE8DB]/70" />
         )}
-
-        {aiStatus && (
-          <span
-            title={
-              aiStatus.connected
-                ? `Groq connected: ${aiStatus.primary_model}`
-                : aiStatus.error || "Groq offline"
-            }
-            className={`hidden items-center gap-1 rounded border px-2 py-0.5 text-[10.5px] xl:flex ${
-              aiStatus.connected
-                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                : "border-amber-500/30 bg-amber-500/10 text-amber-300"
-            }`}
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                aiStatus.connected ? "bg-emerald-400" : "bg-amber-400"
-              }`}
-            />
-            {aiStatus.connected ? `Groq: ${aiStatus.primary_model}` : "Groq Offline"}
-          </span>
-        )}
-
-        <span className={`rounded-full border px-2 py-0.5 text-[10.5px] font-medium ${statusColor}`}>
-          {statusLabel}
-        </span>
-
-        <button
-          type="button"
-          onClick={onLoadDemo}
-          disabled={busy}
-          className="rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1.5 text-xs font-medium text-slate-200 transition hover:border-indigo-500/60 hover:bg-charcoal-700 disabled:opacity-50"
+        <select
+          aria-label="Active Project"
+          value={activeProject?.id ?? ""}
+          onChange={(e) => {
+            const match = projects.find((p) => p.id === e.target.value);
+            if (match) onSelectProject(match);
+          }}
+          className="max-w-[230px] rounded bg-transparent pr-2 text-[13px] font-semibold text-[#FFF8F3] focus:outline-none"
         >
-          Demo
-        </button>
+          {!activeProject && (
+            <option value="" className="bg-[#FFF8F3] text-[#2A1A14]">
+              Select a project...
+            </option>
+          )}
+          {projects.map((p) => (
+            <option key={p.id} value={p.id} className="bg-[#FFF8F3] text-[#2A1A14]">
+              {p.name} ({p.source_type})
+            </option>
+          ))}
+        </select>
+        <span className="h-4 w-px bg-[#FFF8F3]/20" />
+        <span className="flex items-center gap-1.5 rounded-md bg-[#FFF8F3]/15 px-2 py-0.5 text-[11px] font-medium text-[#FFF8F3]">
+          {busy && <Loader2 className="h-3 w-3 animate-spin" />}
+          {statusText}
+        </span>
+      </div>
+
+      {/* Right: Import Project, Static Scan, Run AI Analysis, System Readiness */}
+      <div className="flex items-center gap-2">
+        <div
+          title={`Backend: ${backendStatus} | Groq AI: ${groqReady ? "connected" : "unavailable"} | Docker: ${dockerReady ? "ready" : "unavailable"}`}
+          className="hidden items-center gap-1.5 rounded-md border border-[#FFF8F3]/25 bg-[#843D21]/60 px-2.5 py-1.5 text-[12px] font-medium text-[#FFF8F3] xl:flex"
+        >
+          <span
+            className={`h-2 w-2 rounded-full ${
+              backendStatus === "checking"
+                ? "bg-[#FEF3C7]"
+                : allReady
+                  ? "bg-[#86EFAC]"
+                  : "bg-[#EE8654]"
+            }`}
+          />
+          <span>
+            {backendStatus === "checking"
+              ? "Checking..."
+              : allReady
+                ? "Systems Ready"
+                : "Partial Readiness"}
+          </span>
+        </div>
 
         <button
           type="button"
           onClick={onOpenImportModal}
           disabled={busy}
-          className="flex items-center gap-1 rounded border border-charcoal-600 bg-charcoal-800 px-2 py-1.5 text-xs font-medium text-slate-200 transition hover:border-indigo-500/60 hover:bg-charcoal-700 disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-[6px] border border-[#FFF8F3]/35 bg-[#843D21]/70 px-3 py-1.5 text-[13px] font-medium text-[#FFF8F3] transition duration-150 hover:bg-[#BF5428] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Upload className="h-3.5 w-3.5" />
-          Import
+          Import Project
         </button>
 
-        <button
-          type="button"
-          onClick={onRunAnalysis}
-          disabled={!activeProject || busy}
-          className="flex items-center gap-1 rounded bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isAnalyzing ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Play className="h-3.5 w-3.5 fill-current" />
-          )}
-          Static
-        </button>
+        {activeProject && (
+          <button
+            type="button"
+            onClick={onRunStaticAnalysis}
+            disabled={busy}
+            className="hidden items-center gap-1.5 rounded-[6px] border border-[#FFF8F3]/35 bg-[#843D21]/70 px-3 py-1.5 text-[13px] font-medium text-[#FFF8F3] transition duration-150 hover:bg-[#BF5428] disabled:cursor-not-allowed disabled:opacity-50 sm:flex"
+          >
+            {isAnalyzing ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Play className="h-3.5 w-3.5" />
+            )}
+            Run Static Scan
+          </button>
+        )}
 
         <button
           type="button"
           onClick={onRunAiAnalysis}
           disabled={!activeProject || busy}
-          className="flex items-center gap-1 rounded border border-indigo-400/40 bg-indigo-500/20 px-2.5 py-1.5 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/30 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-[6px] border border-[#EE8654]/50 bg-[#BF5428] px-3.5 py-1.5 text-[13px] font-semibold text-white shadow-sm transition duration-150 hover:bg-[#A94420] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isAiAnalyzing ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : (
             <Sparkles className="h-3.5 w-3.5" />
           )}
-          AI Analyze
-        </button>
-
-        <button
-          type="button"
-          onClick={onGenerateTests}
-          disabled={!activeProject || busy}
-          className="flex items-center gap-1 rounded border border-sky-500/40 bg-sky-500/15 px-2.5 py-1.5 text-xs font-semibold text-sky-200 transition hover:bg-sky-500/25 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isGeneratingTests ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Wand2 className="h-3.5 w-3.5" />
-          )}
-          Gen Pytest
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenRunTestsModal}
-          disabled={!activeProject || !dockerReady || busy}
-          title={dockerReady ? "Run selected tests inside isolated Docker sandbox" : "Docker runner unavailable"}
-          className="flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-600/25 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-600/40 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isRunningTests ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <FlaskConical className="h-3.5 w-3.5" />
-          )}
-          Run Tests
+          Run AI Analysis
         </button>
       </div>
     </header>

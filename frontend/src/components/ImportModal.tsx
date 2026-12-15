@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FolderArchive, GitBranch, Loader2, Play, X } from "lucide-react";
 
 interface ImportModalProps {
@@ -21,6 +21,15 @@ export function ImportModal({
   const [mode, setMode] = useState<"zip" | "github">("zip");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [repoUrl, setRepoUrl] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -45,26 +54,36 @@ export function ImportModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-xl border border-charcoal-700 bg-charcoal-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-charcoal-700 px-4 py-3">
-          <h2 className="text-sm font-semibold text-slate-100">Import Python Project</h2>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2A1A14]/35 p-4 backdrop-blur-[2px]"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="import-modal-title"
+    >
+      <div className="w-full max-w-md rounded-xl border border-[#F0DDD1] bg-[#FFF8F3] shadow-modal">
+        <div className="flex items-center justify-between border-b border-[#F0DDD1] px-4 py-3">
+          <h2 id="import-modal-title" className="text-sm font-semibold text-[#2A1A14]">
+            Import Python Project
+          </h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-slate-400 hover:bg-charcoal-800 hover:text-slate-200"
+            aria-label="Close modal"
+            className="rounded p-1 text-[#756159] hover:bg-[#FCE8DB] hover:text-[#2A1A14]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="p-4">
-          <div className="grid grid-cols-2 gap-2 rounded-lg bg-charcoal-950 p-1">
+          <div className="grid grid-cols-2 gap-1.5 rounded-[8px] border border-[#F0DDD1] bg-[#FFF1E8] p-1">
             <button
               type="button"
               onClick={() => setMode("zip")}
-              className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium transition ${
-                mode === "zip" ? "bg-indigo-600 text-white" : "text-slate-400 hover:text-slate-200"
+              className={`flex items-center justify-center gap-1.5 rounded-[6px] py-1.5 text-xs font-semibold transition-colors ${
+                mode === "zip"
+                  ? "bg-[#BF5428] text-white"
+                  : "text-[#756159] hover:text-[#2A1A14]"
               }`}
             >
               <FolderArchive className="h-3.5 w-3.5" />
@@ -73,10 +92,10 @@ export function ImportModal({
             <button
               type="button"
               onClick={() => setMode("github")}
-              className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium transition ${
+              className={`flex items-center justify-center gap-1.5 rounded-[6px] py-1.5 text-xs font-semibold transition-colors ${
                 mode === "github"
-                  ? "bg-indigo-600 text-white"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-[#BF5428] text-white"
+                  : "text-[#756159] hover:text-[#2A1A14]"
               }`}
             >
               <GitBranch className="h-3.5 w-3.5" />
@@ -86,51 +105,50 @@ export function ImportModal({
 
           {mode === "zip" ? (
             <form onSubmit={handleZipSubmit} className="mt-4 space-y-3">
-              <label className="block text-xs text-slate-400">
-                Select a `.zip` Python project archive (max 10 MB, symlinks &amp; traversal rejected):
+              <label className="block text-xs text-[#756159]">
+                Select a <code className="font-mono text-[#2A1A14]">.zip</code> Python archive (max
+                10 MB; path traversal &amp; symlinks rejected):
               </label>
               <input
                 type="file"
                 accept=".zip"
                 onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
-                className="block w-full rounded border border-charcoal-700 bg-charcoal-950 px-3 py-2 text-xs text-slate-200 file:mr-3 file:rounded file:border-0 file:bg-indigo-600 file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-white hover:file:bg-indigo-500"
+                className="block w-full rounded-[6px] border border-[#F0DDD1] bg-[#FFFCF9] px-3 py-2 text-xs text-[#2A1A14] file:mr-3 file:rounded file:border-0 file:bg-[#BF5428] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-white hover:file:bg-[#A94420]"
               />
               <button
                 type="submit"
                 disabled={!selectedFile || isImporting}
-                className="flex w-full items-center justify-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-[6px] bg-[#BF5428] py-2 text-xs font-semibold text-white transition-colors hover:bg-[#A94420] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isImporting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Upload &amp; Extract Safely
+                Upload &amp; Inspect Project
               </button>
             </form>
           ) : (
             <form onSubmit={handleGitHubSubmit} className="mt-4 space-y-3">
-              <label className="block text-xs text-slate-400">
-                Public GitHub repository URL (`https://github.com/owner/repo`):
+              <label className="block text-xs text-[#756159]">
+                Public GitHub HTTPS repository URL (only{" "}
+                <code className="font-mono text-[#2A1A14]">https://github.com/owner/repo</code>):
               </label>
               <input
                 type="url"
-                placeholder="https://github.com/psf/requests"
                 value={repoUrl}
                 onChange={(e) => setRepoUrl(e.target.value)}
-                className="w-full rounded border border-charcoal-700 bg-charcoal-950 px-3 py-2 font-mono text-xs text-slate-100 placeholder:text-slate-600 focus:border-indigo-500 focus:outline-none"
+                placeholder="https://github.com/owner/repository"
+                className="w-full rounded-[6px] border border-[#F0DDD1] bg-[#FFFCF9] px-3 py-2 font-mono text-xs text-[#2A1A14] placeholder:text-[#8A7870] focus:border-[#BF5428] focus:outline-none"
               />
-              <p className="text-[11px] text-slate-500">
-                Cloned shallowly with hooks, submodules, and symlinks disabled. Source code is never executed.
-              </p>
               <button
                 type="submit"
                 disabled={!repoUrl.trim() || isImporting}
-                className="flex w-full items-center justify-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-[6px] bg-[#BF5428] py-2 text-xs font-semibold text-white transition-colors hover:bg-[#A94420] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isImporting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Clone Public Repository
+                Clone &amp; Inspect Repository
               </button>
             </form>
           )}
 
-          <div className="mt-4 border-t border-charcoal-800 pt-3">
+          <div className="mt-4 border-t border-[#F0DDD1] pt-3">
             <button
               type="button"
               disabled={isImporting}
@@ -138,10 +156,10 @@ export function ImportModal({
                 await onLoadDemo();
                 onClose();
               }}
-              className="flex w-full items-center justify-center gap-2 rounded-md border border-charcoal-600 bg-charcoal-800 px-4 py-2 text-xs font-medium text-slate-200 transition hover:border-indigo-500/60 hover:bg-charcoal-700"
+              className="flex w-full items-center justify-center gap-1.5 rounded-[6px] border border-[#F0DDD1] bg-[#FFF1E8] py-2 text-xs font-semibold text-[#2A1A14] transition-colors hover:bg-[#FCE8DB] disabled:opacity-50"
             >
-              <Play className="h-3.5 w-3.5" />
-              Or Load Built-in Buggy Store Demo Project
+              <Play className="h-3.5 w-3.5 text-[#BF5428]" />
+              Or Load Built-in Demo ("Buggy Store")
             </button>
           </div>
         </div>

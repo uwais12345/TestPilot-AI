@@ -7,34 +7,34 @@ export const SEVERITY_STYLES: Record<
   { badge: string; dot: string; lineBg: string; border: string }
 > = {
   Critical: {
-    badge: "bg-rose-500/15 text-rose-300 border border-rose-500/40",
-    dot: "bg-rose-400",
-    lineBg: "bg-rose-500/15",
-    border: "border-l-rose-400",
+    badge: "bg-[#FEE2E2] text-[#B91C1C] border border-[#FECACA]",
+    dot: "bg-[#B91C1C]",
+    lineBg: "bg-[#FEE2E2]/80",
+    border: "border-l-[#B91C1C]",
   },
   High: {
-    badge: "bg-orange-500/15 text-orange-300 border border-orange-500/40",
-    dot: "bg-orange-400",
-    lineBg: "bg-orange-500/15",
-    border: "border-l-orange-400",
+    badge: "bg-[#FFEDD5] text-[#B45309] border border-[#FED7AA]",
+    dot: "bg-[#B45309]",
+    lineBg: "bg-[#FFEDD5]/80",
+    border: "border-l-[#B45309]",
   },
   Medium: {
-    badge: "bg-amber-500/15 text-amber-300 border border-amber-500/40",
-    dot: "bg-amber-400",
-    lineBg: "bg-amber-500/15",
-    border: "border-l-amber-400",
+    badge: "bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]",
+    dot: "bg-[#92400E]",
+    lineBg: "bg-[#FEF3C7]/80",
+    border: "border-l-[#92400E]",
   },
   Low: {
-    badge: "bg-sky-500/15 text-sky-300 border border-sky-500/40",
-    dot: "bg-sky-400",
-    lineBg: "bg-sky-500/10",
-    border: "border-l-sky-400",
+    badge: "bg-[#DBEAFE] text-[#1D4ED8] border border-[#BFDBFE]",
+    dot: "bg-[#1D4ED8]",
+    lineBg: "bg-[#DBEAFE]/70",
+    border: "border-l-[#1D4ED8]",
   },
   Info: {
-    badge: "bg-slate-500/15 text-slate-300 border border-slate-500/40",
-    dot: "bg-slate-400",
-    lineBg: "bg-slate-500/10",
-    border: "border-l-slate-400",
+    badge: "bg-[#F1F5F9] text-[#475569] border border-[#CBD5E1]",
+    dot: "bg-[#475569]",
+    lineBg: "bg-[#F1F5F9]",
+    border: "border-l-[#475569]",
   },
 };
 
@@ -81,24 +81,34 @@ const PY_KEYWORDS = new Set([
   "None",
 ]);
 
-const PY_BUILTINS = new Set([
+const PY_TYPES = new Set([
   "bool",
   "bytes",
   "dict",
   "float",
   "int",
-  "len",
   "list",
+  "set",
+  "str",
+  "tuple",
+  "Optional",
+  "Literal",
+  "Any",
+]);
+
+const PY_BUILTINS = new Set([
+  "len",
   "max",
   "min",
   "print",
   "range",
   "round",
-  "set",
-  "str",
   "sum",
-  "tuple",
   "type",
+  "isinstance",
+  "ValueError",
+  "ZeroDivisionError",
+  "NameError",
 ]);
 
 const TOKEN_RE =
@@ -116,31 +126,38 @@ export function tokenizePythonLine(line: string): TokenSpan[] {
   let match: RegExpExecArray | null;
   while ((match = TOKEN_RE.exec(line)) !== null) {
     if (match.index > lastIndex) {
-      spans.push({ text: line.slice(lastIndex, match.index), className: "text-slate-300" });
+      spans.push({ text: line.slice(lastIndex, match.index), className: "text-[#44403C]" });
     }
     const [full, comment, strLit, decorator, numLit, ident] = match;
     if (comment) {
-      spans.push({ text: full, className: "text-slate-500 italic" });
+      spans.push({ text: full, className: "text-[#78716C] italic" });
     } else if (strLit) {
-      spans.push({ text: full, className: "text-emerald-300" });
+      spans.push({ text: full, className: "text-[#166534]" });
     } else if (decorator) {
-      spans.push({ text: full, className: "text-amber-300" });
+      spans.push({ text: full, className: "text-[#B45309]" });
     } else if (numLit) {
-      spans.push({ text: full, className: "text-orange-300" });
+      spans.push({ text: full, className: "text-[#B45309]" });
     } else if (ident) {
       if (PY_KEYWORDS.has(ident)) {
-        spans.push({ text: full, className: "text-indigo-400 font-medium" });
+        spans.push({ text: full, className: "text-[#7C3AED] font-medium" });
+      } else if (PY_TYPES.has(ident)) {
+        spans.push({ text: full, className: "text-[#0369A1]" });
       } else if (PY_BUILTINS.has(ident)) {
-        spans.push({ text: full, className: "text-cyan-300" });
+        spans.push({ text: full, className: "text-[#075985]" });
       } else {
-        spans.push({ text: full, className: "text-slate-200" });
+        // Check if followed by '(' -> function call/definition highlight
+        const nextChar = line[match.index + full.length];
+        spans.push({
+          text: full,
+          className: nextChar === "(" ? "text-[#075985] font-medium" : "text-[#2A1A14]",
+        });
       }
     }
     lastIndex = match.index + full.length;
   }
 
   if (lastIndex < line.length) {
-    spans.push({ text: line.slice(lastIndex), className: "text-slate-300" });
+    spans.push({ text: line.slice(lastIndex), className: "text-[#44403C]" });
   }
 
   return spans;

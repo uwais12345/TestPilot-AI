@@ -42,6 +42,7 @@ export function useWorkspace() {
   const [activeProject, setActiveProject] = useState<Project | null>(null);
   const [filesData, setFilesData] = useState<ProjectFilesResponse | null>(null);
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
+  const [openTabs, setOpenTabs] = useState<string[]>([]);
   const [sourceFile, setSourceFile] = useState<SourceFileResponse | null>(null);
   const [findings, setFindings] = useState<Finding[]>([]);
   const [summary, setSummary] = useState<AnalysisSummary | null>(null);
@@ -55,6 +56,7 @@ export function useWorkspace() {
   const [issueMode, setIssueMode] = useState<"static" | "ai">("static");
 
   // Phase 3 state
+  const [backendStatus, setBackendStatus] = useState<"checking" | "connected" | "unavailable">("checking");
   const [runnerStatus, setRunnerStatus] = useState<RunnerStatusResponse | null>(null);
   const [testRuns, setTestRuns] = useState<TestRunResponse[]>([]);
   const [activeTestRun, setActiveTestRun] = useState<TestRunResponse | null>(null);
@@ -91,6 +93,7 @@ export function useWorkspace() {
   const openFile = useCallback(async (projectId: string, filePath: string) => {
     setIsLoadingFile(true);
     setSelectedFilePath(filePath);
+    setOpenTabs((prev) => (prev.includes(filePath) ? prev : [...prev, filePath]));
     try {
       const data = await api.getSourceFile(projectId, filePath);
       setSourceFile(data);
@@ -100,6 +103,25 @@ export function useWorkspace() {
       setIsLoadingFile(false);
     }
   }, []);
+
+  const closeTab = useCallback(
+    (filePath: string) => {
+      setOpenTabs((prev) => {
+        const remaining = prev.filter((p) => p !== filePath);
+        if (selectedFilePath === filePath && activeProject) {
+          const next = remaining[remaining.length - 1] ?? null;
+          if (next) {
+            void openFile(activeProject.id, next);
+          } else {
+            setSelectedFilePath(null);
+            setSourceFile(null);
+          }
+        }
+        return remaining;
+      });
+    },
+    [activeProject, openFile, selectedFilePath]
+  );
 
   const selectTestRun = useCallback(async (run: TestRunResponse) => {
     setActiveTestRun(run);
@@ -131,6 +153,7 @@ export function useWorkspace() {
       setSelectedAiFinding(null);
       setSourceFile(null);
       setSelectedFilePath(null);
+      setOpenTabs([]);
       setDebugAnalysis(null);
       setFixVerification(null);
       setError(null);
@@ -170,18 +193,21 @@ export function useWorkspace() {
   );
 
   const refreshInitialData = useCallback(async () => {
+    setBackendStatus("checking");
     try {
-      const [list, groqStatus, dockerStatus] = await Promise.all([
+      const [, list, groqStatus, dockerStatus] = await Promise.all([
+        api.health(),
         api.listProjects(),
         api.aiStatus(),
         api.runnerStatus(),
       ]);
+      setBackendStatus("connected");
       setProjects(list);
       setAiStatus(groqStatus);
       setRunnerStatus(dockerStatus);
       await refreshLearning();
     } catch {
-      // Backend might still be starting on initial load
+      setBackendStatus("unavailable");
     }
   }, [refreshLearning]);
 
@@ -428,10 +454,13 @@ export function useWorkspace() {
     activeProject,
     filesData,
     selectedFilePath,
+    openTabs,
+    closeTab,
     sourceFile,
     findings,
     summary,
     selectedFinding,
+    backendStatus,
     aiStatus,
     aiAnalysis,
     selectedAiFinding,
