@@ -455,14 +455,18 @@ export function useWorkspace() {
     }
   }, [activeProject, notifySuccess, openFile, refreshQualityReport]);
 
-  const handleRunAiAnalysis = useCallback(async () => {
+  const handleRunAiAnalysis = useCallback(async (sourceSharingConsent = false) => {
     if (!activeProject || inFlightLocks.current.has("ai")) return;
+    if (!sourceSharingConsent) {
+      setError("Explicit source-sharing consent is required before sending code snippets to Groq AI.");
+      return;
+    }
     const targetProjectId = activeProject.id;
     inFlightLocks.current.add("ai");
     setIsAiAnalyzing(true);
     setError(null);
     try {
-      const result = await api.runAiAnalysis(targetProjectId);
+      const result = await api.runAiAnalysis(targetProjectId, sourceSharingConsent);
       await refreshLearning();
       await syncProjectsList();
       if (activeProjectIdRef.current !== targetProjectId) return;

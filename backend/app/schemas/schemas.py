@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from typing import Literal, Optional
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 SeverityLevel = Literal["Critical", "High", "Medium", "Low", "Info"]
@@ -235,6 +235,47 @@ class GroqAIFindingItem(BaseModel):
     suggested_patch: Optional[str] = None
     confidence: ConfidenceLevel = "Medium"
 
+    @field_validator("issue_type", mode="before")
+    @classmethod
+    def _normalize_issue_type(cls, value: object) -> str:
+        raw = str(value or "").strip()
+        allowed = {
+            "Logic Bug",
+            "Edge Case",
+            "Validation Gap",
+            "Security Risk",
+            "Static Defect",
+            "Maintainability",
+        }
+        if raw in allowed:
+            return raw
+        low = raw.lower()
+        if any(k in low for k in ("secur", "vuln", "secret", "cred", "inject", "unsafe", "pickle", "yaml", "eval")):
+            return "Security Risk"
+        if any(k in low for k in ("valid", "sanit", "input", "bound")):
+            return "Validation Gap"
+        if any(k in low for k in ("edge", "zero", "empty", "null", "none", "runtime", "exception")):
+            return "Edge Case"
+        if any(k in low for k in ("duplic", "maint", "missing", "stub", "placeholder", "complex", "clean", "quality")):
+            return "Maintainability"
+        if any(k in low for k in ("static", "unused", "lint", "syntax", "import")):
+            return "Static Defect"
+        return "Logic Bug"
+
+    @field_validator("severity", mode="before")
+    @classmethod
+    def _normalize_severity(cls, value: object) -> str:
+        low = str(value or "Medium").strip().lower()
+        mapping = {"critical": "Critical", "high": "High", "medium": "Medium", "low": "Low", "info": "Info"}
+        return mapping.get(low, "Medium")
+
+    @field_validator("confidence", mode="before")
+    @classmethod
+    def _normalize_confidence(cls, value: object) -> str:
+        low = str(value or "Medium").strip().lower()
+        mapping = {"high": "High", "medium": "Medium", "low": "Low"}
+        return mapping.get(low, "Medium")
+
 
 class GroqAIAnalysisPayload(BaseModel):
     """Top-level structured JSON response expected from Groq AI defect reasoning."""
@@ -300,6 +341,20 @@ class GeneratedTestCaseItem(BaseModel):
     test_type: Literal["normal", "boundary", "invalid_input", "regression"] = "normal"
     needs_review: bool = False
     behavior_note: Optional[str] = None
+
+    @field_validator("test_type", mode="before")
+    @classmethod
+    def _normalize_test_type(cls, value: object) -> str:
+        low = str(value or "normal").strip().lower().replace("-", "_").replace(" ", "_")
+        if low in {"normal", "boundary", "invalid_input", "regression"}:
+            return low
+        if any(k in low for k in ("edge", "bound", "limit", "empty", "zero")):
+            return "boundary"
+        if any(k in low for k in ("invalid", "neg", "error", "erroneous", "exception")):
+            return "invalid_input"
+        if "regress" in low:
+            return "regression"
+        return "normal"
 
 
 class GroqGeneratedTestPayload(BaseModel):
@@ -443,6 +498,12 @@ class DebugRunRequest(BaseModel):
 
     source_sharing_consent: bool = False
     test_result_id: Optional[str] = None
+
+
+class AIAnalyzeRequest(BaseModel):
+    """Consent-controlled request to execute external Groq AI code analysis."""
+
+    source_sharing_consent: bool = False
 
 
 class GroqDebugProposalItem(BaseModel):

@@ -9,7 +9,9 @@
 
 ## 1. Executive Summary
 
-TestPilot AI passed end-to-end engineering, security, responsive UI, and automated regression verification after resolving **7 confirmed defects** discovered during this audit:
+TestPilot AI passed end-to-end engineering, security, responsive UI, consent enforcement, isolated browser click-through, and automated regression verification after resolving **9 confirmed issues** discovered during this audit:
+- **Strict Backend AI Consent Enforcement (`backend/app/routes/api.py`, `backend/app/schemas/schemas.py`, `backend/app/services/ai_analysis_service.py`, `frontend/`)**: Enforced `AIAnalyzeRequest(source_sharing_consent: bool = False)` so missing, bodyless, and `false` consent requests to `POST /api/projects/{id}/ai-analyze` return `HTTP 403` without calling Groq. Updated `api.ts`, `useWorkspace.ts`, `App.tsx`, `PipelineModal.tsx`, and test callers.
+- **Groq `gpt-oss` Reasoning Efficiency & Schema Normalization (`backend/app/services/groq_client.py`, `backend/app/schemas/schemas.py`)**: Passed `reasoning_effort: "low"` for `openai/gpt-oss-*` models to prevent empty `message.content` under `max_tokens`, and added pre-validation normalizers on `GroqAIFindingItem` (`issue_type`, `severity`, `confidence`) and `GeneratedTestCaseItem` (`test_type`) so valid synonym labels (`"Duplication"`, `"Missing Functionality"`) parse on the first `200 OK` without triggering `8,000 TPM`-exhausting repair loops.
 - **Backend AI Structured JSON Repair Fallback (`backend/app/services/groq_client.py`)**: Live testing against `04_security_fixture` uncovered an HTTP `502` crash caused by `call_groq_structured` retrying schema repair with `use_json_mode=True` without handling Groq `HTTP 400 json_validate_failed`. Fixed via `_call_with_json_mode_fallback` and re-verified live (`HTTP 200`, `5` security findings from `openai/gpt-oss-120b`).
 - **Bounded Upload Stream (`backend/app/routes/api.py`)**: Replaced unbounded `await file.read()` with chunked reading (`65536` bytes) up to `settings.max_upload_bytes` before buffering into memory, raising HTTP `413` immediately on overflow.
 - **Expanded Secret Redaction (`backend/app/services/debugging_service.py`)**: Added regex redaction for GitHub tokens (`ghp_...`, `github_pat_...`), AWS access keys (`AKIA...`), and `Bearer` authorization tokens prior to Groq requests.
@@ -114,9 +116,19 @@ Tested in headless Google Chrome via `playwright-core` against live Vite (`127.0
 
 ## 7. Phase 7 — Automated Regression & Build Results
 
-- **Frontend TypeScript Check & Vite Production Build (`npm run build`)**: **PASSED** (`tsc -b && vite build`, `1611` modules transformed, `dist/assets/index-BaZlkkwX.js` `420.87 kB`, exit code `0`).
-- **Backend Automated Pytest Suite (`.venv\Scripts\python.exe -m pytest backend\tests -v`)**: **PASSED** (`38 passed, 1 warning in 15.64s`, exit code `0`), covering all 35 prior tests plus 3 newly added regression tests (`test_repair_call_falls_back_on_http_400_json_mode`, `test_upload_stream_rejects_oversized_zip_before_buffering`, `test_redact_secrets_covers_tokens_aws_and_bearer`).
-- **Code Quality Check (`ruff check backend\app --select E,F,W,B --ignore E501`)**: Reported `43` pre-existing lint warnings (`B008` FastAPI `Depends`/`File` defaults in `api.py`, `B023` nested helper binding in `parser_service.py`, `F401` unused imports in untouched `report_service.py`). Zero Ruff errors in the lines modified for this audit.
+- **Frontend TypeScript Check & Vite Production Build (`npm run build`)**: **PASSED** (`tsc -b && vite build`, `1611` modules transformed, `dist/assets/index-DClfWK2j.js` `421.10 kB`, built in `9.54s`, exit code `0`).
+- **Backend Automated Pytest Suite (`.venv\Scripts\python.exe -m pytest backend\tests -v`)**: **PASSED** (`39 passed, 1 warning in 21.64s`, exit code `0`), covering all 35 prior tests plus 4 newly added regression tests (`test_ai_analyze_service_and_route_enforce_consent`, `test_repair_call_falls_back_on_http_400_json_mode`, `test_upload_stream_rejects_oversized_zip_before_buffering`, `test_redact_secrets_covers_tokens_aws_and_bearer`).
+- **Isolated 9-Stage Playwright Browser Click-Through (`127.0.0.1:8001` / `127.0.0.1:5174`, scratch `e2e_testpilot.db`)**:
+  - **PASS** Stage 1 Import (*Buggy Store (Demo)* via Onboarding `Demo Project` tab)
+  - **PASS** Stage 2 Static Analysis (`29` findings: AST/Ruff/Bandit/Quality Engine)
+  - **PASS** Stage 3 AI Analysis via explicit `AiConsentModal` (`10` findings via `openai/gpt-oss-20b` fallback, `4949` tokens)
+  - **PASS** Stage 4 Test Generation (`5` generated suites persisted in SQLite) — *Note:* interactive Playwright attempt hit Groq `8,000 TPM` `HTTP 429` burst throttling before preserving Stage 1–5 DB records
+  - **PASS** Stage 5 Docker Execution (`testpilot-runner:py312`, baseline run `5f053513...`, `0/5` passed, `27.38%` source coverage)
+  - **PARTIAL / RATE-LIMITED ON BURST, PASS ON RESUME** Stage 6 Debug Failures: full-run multi-batch `AI Debug Failures` hit Groq `8,000 TPM` `429` (`~311s` cooldown) and safely preserved prior data; resumed cleanly on preserved DB using single-failure `Debug This Failure` (`test_calculate_discount_percentage`, `calculator.py:13`) -> **PASS**
+  - **PASS** Stage 7 Fix Verification (`Partially Verified`, `1/5` passing `+1`, `0` regressions, `Original SHA-256 Unchanged`, `e2e_fix_verification.png`)
+  - **PASS** Stage 8 Learning Memory (`1` verified pattern persisted in `e2e_testpilot.db`, `e2e_learning_memory.png`)
+  - **PASS** Stage 9 Consolidated Report & Exports (`testpilot_quality_report_Buggy_Store_Demo_178a5c28.md` `12,714` bytes with all 17 headings; `testpilot_quality_report_Buggy_Store_Demo_178a5c28.json` `47,093` bytes schema-valid; `quality_report_print.pdf` `102,123` bytes `%PDF-` print heading verified; `0` console/page/`5xx` errors; `e2e_final_quality_report.png`)
+- **Code Quality Check (`ruff check backend\app --select E,F,W,B --ignore E501`)**: Reported `43` pre-existing lint warnings (`B008` FastAPI `Depends`/`File` defaults in `api.py`, `B023` nested helper binding in `parser_service.py`, `F401` unused imports in untouched `report_service.py`). Zero Ruff errors in lines added for this audit.
 
 ---
 
@@ -140,8 +152,8 @@ Tested in headless Google Chrome via `playwright-core` against live Vite (`127.0
 
 ## 9. Remaining Known Limitations
 
-1. **AI Analysis Backend Consent Compatibility**: `POST /api/projects/{id}/ai-analyze` enforces explicit user consent in the UI (`AiConsentModal.tsx`), while the backend route remains permissive for bodyless requests to maintain compatibility with existing API integration callers/tests (unlike `/api/test-runs/{id}/debug` and `/api/projects/{id}/tests/run`, which strictly return HTTP `403` without `true`).
+1. **Groq Free-Tier Token Rate Limits (`8,000 TPM`)**: Under consecutive multi-stage bursts (`AI Analysis -> Generate Pytest -> multi-batch AI Debug Failures` in quick succession), Groq enforces `8,000 TPM` rate limits (`HTTP 429`). Prior data is preserved and single-failure debugging (`Debug This Failure`) succeeds cleanly once TPM cooldown resets.
 2. **AI Context Truncation on Very Large Files**: `_collect_source_files_for_ai` truncates numbered source files at `4500` characters per file (`ai_analysis_service.py`) to fit Groq `8,000` TPM constraints; Ruff and Bandit still scan full files locally.
-3. **Interactive Browser Write Click-Through Scope**: Browser Playwright tests verified real live rendering, navigation, modal keyboard focus, responsive grids, and existing analyzed project state read-only across all 7 modules; mutating pipeline execution (`Upload -> Analyze -> AI -> Docker -> Fix Verify -> Learn`) was verified end-to-end via the isolated FastAPI + Docker + Groq harness (`audit_suite.py`) rather than clicking write buttons on the preserved production SQLite database.
+3. **Consent Policy on Test Generation**: `POST /api/projects/{id}/ai-analyze` and `POST /api/test-runs/{id}/debug` strictly reject missing/`false`/bodyless `source_sharing_consent` with HTTP `403`, while `POST /api/projects/{id}/tests/generate` triggers Groq test synthesis when called directly (gated in the UI behind the Test Runner workflow).
 4. **Pre-existing Ruff Lint Notices**: Untouched files in `backend/app` contain pre-existing `B008`, `B023`, and `F401` notices; excluded from minimal audit edits to avoid unrelated refactors.
 5. **Untracked Prior `AUDIT_REPORT.md`**: Present in the workspace root prior to this session and left untouched per repository hygiene.

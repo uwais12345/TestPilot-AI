@@ -75,7 +75,10 @@ def test_ai_analysis_prioritizes_static_security_findings_and_redacts_secrets(te
         )
 
     monkeypatch.setattr("app.services.ai_analysis_service.call_groq_structured", fake_ai_call)
-    ai_resp = client.post(f"/api/projects/{project_id}/ai-analyze")
+    ai_resp = client.post(
+        f"/api/projects/{project_id}/ai-analyze",
+        json={"source_sharing_consent": True},
+    )
     assert ai_resp.status_code == 200
     assert len(captured_prompts) == 1
     prompt_text = captured_prompts[0]
@@ -223,7 +226,10 @@ def test_ai_sanitization_removes_raw_reasoning_and_contradictions(test_client, m
         ),
     )
 
-    res = client.post(f"/api/projects/{project_id}/ai-analyze")
+    res = client.post(
+        f"/api/projects/{project_id}/ai-analyze",
+        json={"source_sharing_consent": True},
+    )
     assert res.status_code == 200
     body = res.json()
     assert "<think>" not in body["summary_text"]

@@ -133,6 +133,19 @@ def test_ai_analysis_filters_hallucinated_paths_and_persists_to_sqlite(test_clie
         }
     )
 
+    def fail_ai_call(**_kwargs):
+        raise AssertionError("Groq must not be invoked without explicit consent")
+
+    monkeypatch.setattr("app.services.ai_analysis_service.call_groq_structured", fail_ai_call)
+    for bad_kwargs in (
+        {},
+        {"json": {}},
+        {"json": {"source_sharing_consent": False}},
+    ):
+        denied = client.post(f"/api/projects/{project_id}/ai-analyze", **bad_kwargs)
+        assert denied.status_code == 403
+        assert "consent" in denied.json()["detail"].lower()
+
     monkeypatch.setattr(
         "app.services.ai_analysis_service.call_groq_structured",
         lambda **kwargs: GroqCallResult(
@@ -145,7 +158,10 @@ def test_ai_analysis_filters_hallucinated_paths_and_persists_to_sqlite(test_clie
         ),
     )
 
-    resp = client.post(f"/api/projects/{project_id}/ai-analyze")
+    resp = client.post(
+        f"/api/projects/{project_id}/ai-analyze",
+        json={"source_sharing_consent": True},
+    )
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "completed"
@@ -251,3 +267,36 @@ def test_pytest_generation_validates_ast_and_blocks_traversal(test_client, monke
     assert not (workspaces_dir / project_id / "test_calculator_ai.py").exists()
     with SessionLocal() as db:
         assert db.query(GeneratedTest).filter_by(project_id=project_id).count() == 1
+
+
+def test_ai_analyze_service_and_route_enforce_consent(test_client, monkeypatch):
+    from fastapi import HTTPException
+    from app.models.entities import Project
+    from app.services import ai_analysis_service
+
+    client, _, SessionLocal = test_client
+    demo_resp = client.post("/api/projects/demo")
+    assert demo_resp.status_code == 201
+    project_id = demo_resp.json()["id"]
+
+    monkeypatch.setattr(
+        "app.services.ai_analysis_service.call_groq_structured",
+        lambda **_kwargs: (_ for _ in ()).throw(AssertionError("Groq should not be called without consent")),
+    )
+
+    assert client.post(f"/api/projects/{project_id}/ai-analyze").status_code == 403
+    assert client.post(f"/api/projects/{project_id}/ai-analyze", json={}).status_code == 403
+    assert (
+        client.post(
+            f"/api/projects/{project_id}/ai-analyze",
+            json={"source_sharing_consent": False},
+        ).status_code
+        == 403
+    )
+
+    with SessionLocal() as db:
+        project = db.get(Project, project_id)
+        assert project is not None
+        with pytest.raises(HTTPException) as exc_info:
+            ai_analysis_service.run_ai_project_analysis(db, project, source_sharing_consent=False)
+        assert exc_info.value.status_code == 403

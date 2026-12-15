@@ -172,7 +172,7 @@ export function PipelineModal({
             );
           } else {
             updateStage(sid, "Running", "Reasoning with Groq AI...");
-            const aiRes = await api.runAiAnalysis(project.id);
+            const aiRes = await api.runAiAnalysis(project.id, aiConsent);
             updateStage(
               sid,
               "Completed",

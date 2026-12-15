@@ -9,6 +9,7 @@ from app.database import get_db
 from app.models.entities import TestRun
 from app.schemas.schemas import (
     AIAnalysisRunResponse,
+    AIAnalyzeRequest,
     AIStatusResponse,
     AnalysisSummaryResponse,
     AnalyzeRunResponse,
@@ -191,11 +192,21 @@ def get_summary(
 @router.post("/projects/{project_id}/ai-analyze", response_model=AIAnalysisRunResponse)
 def run_ai_analysis(
     project_id: str,
+    payload: Optional[AIAnalyzeRequest] = Body(default=None),
     db: Session = Depends(get_db),
 ) -> AIAnalysisRunResponse:
-    """Execute Phase 2/3 Groq AI semantic defect analysis with learning memory retrieval."""
+    """Execute Phase 2/3 Groq AI semantic defect analysis after explicit source-sharing consent."""
+    if payload is None or not payload.source_sharing_consent:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Explicit source-sharing consent is required before sending code snippets to Groq AI.",
+        )
     project = project_service.get_project_or_404(db, project_id)
-    return ai_analysis_service.run_ai_project_analysis(db, project)
+    return ai_analysis_service.run_ai_project_analysis(
+        db,
+        project,
+        source_sharing_consent=payload.source_sharing_consent,
+    )
 
 
 @router.get("/projects/{project_id}/ai-findings", response_model=AIAnalysisRunResponse)

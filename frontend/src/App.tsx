@@ -1080,7 +1080,7 @@ export function App() {
         aiStatus={aiStatus}
         isAiAnalyzing={isAiAnalyzing}
         onClose={() => setAiConsentOpen(false)}
-        onConfirm={handleRunAiAnalysis}
+        onConfirm={() => handleRunAiAnalysis(true)}
       />
 
       <PipelineModal

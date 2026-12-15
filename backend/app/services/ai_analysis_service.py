@@ -161,8 +161,17 @@ def _row_to_schema(row: AIFinding) -> AIFindingResponse:
     )
 
 
-def run_ai_project_analysis(db: Session, project: Project) -> AIAnalysisRunResponse:
+def run_ai_project_analysis(
+    db: Session,
+    project: Project,
+    source_sharing_consent: bool = False,
+) -> AIAnalysisRunResponse:
     """Execute Phase 2 Groq AI defect analysis and persist structured findings in SQLite."""
+    if not source_sharing_consent:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Explicit source-sharing consent is required before sending code snippets to Groq AI.",
+        )
     workspace_root = Path(project.workspace_path)
     if not workspace_root.exists():
         raise HTTPException(

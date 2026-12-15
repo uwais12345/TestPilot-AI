@@ -148,7 +148,7 @@ npm run build
 | `POST` | `/api/projects/{id}/analyze` | Run AST, Ruff, Bandit, and Quality Engine |
 | `GET` | `/api/projects/{id}/findings` | Persisted Phase 1 static findings |
 | `GET` | `/api/projects/{id}/summary` | Metrics, dependencies, and logs |
-| `POST` | `/api/projects/{id}/ai-analyze` | Run Groq AI defect reasoning (with TF-IDF memory) |
+| `POST` | `/api/projects/{id}/ai-analyze` | Consent-gated Groq AI defect reasoning (`{"source_sharing_consent": true}`) |
 | `GET` | `/api/projects/{id}/ai-findings` | Persisted AI findings & retrieved patterns |
 | `POST` | `/api/projects/{id}/tests/generate` | Generate AST-validated Pytest suites |
 | `GET` | `/api/projects/{id}/tests` | List generated Pytest suites |
@@ -166,11 +166,10 @@ npm run build
 ---
 
 ## Verified Demonstration Results (*Buggy Store*)
-- **Application Tests:** `32 passed, 0 failed, 0 skipped` (`pytest backend\tests -v`), `npm run build` passed.
+- **Application Tests:** `39 passed, 1 warning, 0 failed` (`pytest backend\tests -v`), `npm run build` (`tsc -b && vite build`, `1611` modules) passed.
 - **Static Analysis:** `29` findings (`AST: 2`, `Ruff: 11`, `Bandit: 11`, `Quality Engine: 5`) across `7` Python files (`148` code LOC).
-- **Groq AI Analysis & Security:** `openai/gpt-oss-120b` prioritized Bandit security findings alongside logic/edge/validation findings; generated AST-valid behaviour-driven `test_calculator_ai.py`.
-- **Docker Sandbox & Fix Verification:** Executed baseline suite (`eb751cb6`, `5/11 passed`, `32.14%` coverage), batched failure debugging (`4` proposals), and verified approved `calculator.py` patch in temporary sandbox (`Partially Verified`, `+1` newly passing, `5` unchanged passing, `0` regressions, SHA-256 original workspace hashes unchanged).
-- **Self-Learning & 17-Section Reporting:** Developer `accepted` feedback persisted in SQLite; Markdown (`17` sections) and JSON quality reports exported cleanly without host paths or secrets.
+- **Groq AI Analysis & Security:** `openai/gpt-oss-120b` (fallback `openai/gpt-oss-20b`) enforces explicit backend/frontend consent (`HTTP 403` when absent or `false`), redacts secrets before external requests, and generates AST-validated Pytest suites.
+- **Isolated E2E Browser Click-Through:** Verified across all 9 stages (`Import -> Static Analysis -> AI Analysis -> Generate Tests -> Docker Execution -> Single-Failure Debug -> Fix Verification -> Learning Memory -> Report Export`) on an isolated SQLite database (`0` console/page/5xx errors; Markdown `12,714` B, JSON `47,093` B, printed PDF `102,123` B).
 
 ---
 
@@ -179,5 +178,5 @@ npm run build
 - **Container Isolation:** Hardened Docker flags (`--network none`, `--read-only`, `512m`, `UID 10001`, `--cap-drop ALL`) reduce host risk but do not form an absolute security guarantee.
 - **Untrusted Dependencies:** Imported `requirements.txt` packages outside the runner image (`pytest`, `pytest-cov`, `coverage`, `requests`, `PyYAML`, `pydantic`) are not auto-installed.
 - **Groq Free-Tier Limits:** Configured `on_demand` models have an `8,000 TPM` limit; automatic `Retry-After` backoff and fallback mitigate transient `429` limits.
-- **Automated Browser Check:** Chrome DevTools MCP could not attach (`DevToolsActivePort` inactive on host); manual browser verification steps are documented in [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md).
+- **Automated Browser Check:** Playwright Chromium verification passed across `320px`–`1920px` (`0` overflows, `0` overlaps) and isolated 9-stage click-through (`testpilot-runner:py312` + live Groq); multi-failure batch debugging on free-tier `8,000 TPM` remains subject to Groq cooldown throttling (`429`) when burst-called right after earlier AI stages.
 - **Future Improvements:** Multi-language support, isolated per-language runner images, async job queue (Celery/Redis) for multi-user scale, and CI/CD PR webhook integration.

@@ -293,6 +293,8 @@ def _single_completion(
         "temperature": temperature,
         "max_tokens": max_tokens,
     }
+    if model.startswith("openai/gpt-oss"):
+        payload["reasoning_effort"] = "low"
     if use_json_mode:
         payload["response_format"] = {"type": "json_object"}
     try:

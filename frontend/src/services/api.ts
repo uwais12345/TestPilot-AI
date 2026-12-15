@@ -105,9 +105,11 @@ export const api = {
   getSummary: (projectId: string) =>
     requestJson<AnalysisSummary>(`/api/projects/${encodeURIComponent(projectId)}/summary`),
 
-  runAiAnalysis: (projectId: string) =>
+  runAiAnalysis: (projectId: string, sourceSharingConsent: boolean) =>
     requestJson<AIAnalysisRunResponse>(`/api/projects/${encodeURIComponent(projectId)}/ai-analyze`, {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source_sharing_consent: sourceSharingConsent }),
     }),
 
   getAiFindings: (projectId: string) =>
