@@ -511,6 +511,7 @@ class GroqDebugProposalItem(BaseModel):
 
     test_name: str = Field(..., min_length=1)
     target_file: str = Field(..., min_length=1)
+    category: Optional[str] = None
     root_cause: str = Field(..., min_length=5)
     linked_finding_summary: Optional[str] = None
     assumptions: list[str] = Field(default_factory=list)
@@ -531,6 +532,7 @@ class DebugProposalResponse(BaseModel):
 
     test_name: str
     target_file: str
+    category: Optional[str] = None
     defect_title: Optional[str] = None
     severity: Optional[SeverityLevel] = None
     line_number: Optional[int] = None

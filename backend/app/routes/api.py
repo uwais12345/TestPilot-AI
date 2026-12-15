@@ -328,6 +328,16 @@ def verify_fix(
     return fix_verification_service.verify_fix_in_sandbox(db, project, payload)
 
 
+@router.get("/projects/{project_id}/fix-verifications", response_model=list[FixVerificationResponse])
+def list_fix_verifications(
+    project_id: str,
+    db: Session = Depends(get_db),
+) -> list[FixVerificationResponse]:
+    """List persisted sandbox fix verification runs for a project."""
+    project = project_service.get_project_or_404(db, project_id)
+    return fix_verification_service.list_project_fix_verifications(db, project.id)
+
+
 @router.get("/learning/patterns", response_model=list[LearningPatternResponse])
 def get_learning_patterns(db: Session = Depends(get_db)) -> list[LearningPatternResponse]:
     """Return persistent verified bug patterns stored in learning memory."""
@@ -335,9 +345,12 @@ def get_learning_patterns(db: Session = Depends(get_db)) -> list[LearningPattern
 
 
 @router.get("/learning/stats", response_model=LearningStatsResponse)
-def get_learning_stats(db: Session = Depends(get_db)) -> LearningStatsResponse:
+def get_learning_stats(
+    project_id: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+) -> LearningStatsResponse:
     """Return actual measured learning memory counts."""
-    return learning_service.get_learning_stats(db)
+    return learning_service.get_learning_stats(db, project_id=project_id)
 
 
 @router.post("/learning/{pattern_id}/feedback", response_model=LearningPatternResponse)

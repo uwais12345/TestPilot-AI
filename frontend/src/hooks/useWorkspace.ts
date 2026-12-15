@@ -117,11 +117,12 @@ export function useWorkspace() {
     return () => window.clearTimeout(t);
   }, [successMessage]);
 
-  const refreshLearning = useCallback(async () => {
+  const refreshLearning = useCallback(async (projectId?: string) => {
     try {
+      const targetId = projectId ?? activeProjectIdRef.current ?? undefined;
       const [patterns, stats] = await Promise.all([
         api.listLearningPatterns(),
-        api.getLearningStats(),
+        api.getLearningStats(targetId),
       ]);
       setLearningPatterns(patterns);
       setLearningStats(stats);
@@ -229,7 +230,7 @@ export function useWorkspace() {
       setError(null);
 
       try {
-        const [treeResp, findingsResp, summaryResp, aiResp, testsResp, runsResp] =
+        const [treeResp, findingsResp, summaryResp, aiResp, testsResp, runsResp, verificationsResp] =
           await Promise.all([
             api.getProjectFiles(project.id),
             api.getFindings(project.id),
@@ -237,6 +238,7 @@ export function useWorkspace() {
             api.getAiFindings(project.id),
             api.listGeneratedTests(project.id),
             api.listTestRuns(project.id),
+            api.listFixVerifications(project.id).catch(() => []),
           ]);
         if (workspaceRequestSeqRef.current !== reqSeq || activeProjectIdRef.current !== project.id) {
           return;
@@ -252,6 +254,9 @@ export function useWorkspace() {
         } else {
           setActiveTestRun(null);
         }
+        if (activeProjectIdRef.current !== project.id) return;
+        setFixVerification(verificationsResp[0] ?? null);
+        await refreshLearning(project.id);
         await refreshQualityReport(project.id);
         if (workspaceRequestSeqRef.current !== reqSeq || activeProjectIdRef.current !== project.id) {
           return;
@@ -584,6 +589,7 @@ export function useWorkspace() {
         const res = await api.debugTestRun(runId, sourceSharingConsent, testResultId);
         setAiRateLimitedUntil(null);
         setDebugAnalysis(res);
+        await refreshLearning();
         notifySuccess(`Generated ${res.proposals.length} debugging fix proposal(s).`);
       } catch (err) {
         handleRequestError(err, "AI failure debugging failed.");
@@ -592,7 +598,7 @@ export function useWorkspace() {
         setIsDebugging(false);
       }
     },
-    [notifySuccess]
+    [notifySuccess, refreshLearning]
   );
 
   const handleVerifyFixInSandbox = useCallback(
@@ -608,7 +614,7 @@ export function useWorkspace() {
           target_file: proposal.target_file,
           original_snippet: proposal.original_snippet,
           replacement_snippet: proposal.replacement_snippet,
-          bug_category: "Logic Bug",
+          bug_category: proposal.category || "Logic Bug",
           root_cause: proposal.root_cause,
           correction_strategy: proposal.correction_strategy,
           save_to_learning_memory: true,

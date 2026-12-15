@@ -264,11 +264,30 @@ def verify_fix_in_sandbox(
         "coverage_delta": cov_delta,
     }
 
+    row = FixVerification(
+        id=verification_id,
+        project_id=project.id,
+        finding_id=payload.finding_id,
+        target_file=rel_target,
+        baseline_run_id=baseline_run.id,
+        corrected_run_id=corrected_run.id,
+        proposed_diff=proposed_diff,
+        verification_status=ver_status,
+        source_integrity_verified=integrity_ok,
+        comparison_json=json.dumps(comparison_payload),
+        created_at=created_at,
+    )
+    db.add(row)
+    db.flush()
+
     learning_pattern_id = None
-    if payload.save_to_learning_memory and ver_status in {
-        "Verified for Tested Behaviour",
-        "Partially Verified",
-    }:
+    if (
+        payload.save_to_learning_memory
+        and payload.approval_granted
+        and ver_status in {"Verified for Tested Behaviour", "Partially Verified"}
+        and len(newly_passing) > 0
+        and len(regressed) == 0
+    ):
         pattern_text = (
             f"{payload.bug_category} in {rel_target}: {payload.original_snippet.strip()}"
         )
@@ -285,23 +304,10 @@ def verify_fix_in_sandbox(
             baseline_failed_tests=baseline_run.failed + baseline_run.errors,
             corrected_failed_tests=corrected_run.failed + corrected_run.errors,
             verification_status=ver_status,
+            initial_feedback="accepted",
         )
         learning_pattern_id = stored.id
 
-    row = FixVerification(
-        id=verification_id,
-        project_id=project.id,
-        finding_id=payload.finding_id,
-        target_file=rel_target,
-        baseline_run_id=baseline_run.id,
-        corrected_run_id=corrected_run.id,
-        proposed_diff=proposed_diff,
-        verification_status=ver_status,
-        source_integrity_verified=integrity_ok,
-        comparison_json=json.dumps(comparison_payload),
-        created_at=created_at,
-    )
-    db.add(row)
     db.commit()
 
     return FixVerificationResponse(
@@ -330,3 +336,62 @@ def verify_fix_in_sandbox(
         notes=notes,
         created_at=created_at,
     )
+
+
+def list_project_fix_verifications(db: Session, project_id: str) -> list[FixVerificationResponse]:
+    """Return persisted sandbox fix verification runs for a project newest first."""
+    from app.models.entities import LearningPattern
+
+    rows = list(
+        db.scalars(
+            select(FixVerification)
+            .where(FixVerification.project_id == project_id)
+            .order_by(FixVerification.created_at.desc())
+        ).all()
+    )
+    out: list[FixVerificationResponse] = []
+    for r in rows:
+        comp: dict = {}
+        try:
+            comp = json.loads(r.comparison_json or "{}")
+        except ValueError:
+            comp = {}
+        base_run = db.get(TestRun, r.baseline_run_id)
+        corr_run = db.get(TestRun, r.corrected_run_id) if r.corrected_run_id else None
+        lp = db.scalars(
+            select(LearningPattern).where(LearningPattern.verification_id == r.id).limit(1)
+        ).first()
+        reason = comp.get("decision_reason")
+        out.append(
+            FixVerificationResponse(
+                id=r.id,
+                project_id=r.project_id,
+                finding_id=r.finding_id,
+                target_file=r.target_file,
+                baseline_run_id=r.baseline_run_id,
+                corrected_run_id=r.corrected_run_id,
+                proposed_diff=r.proposed_diff,
+                verification_status=r.verification_status,  # type: ignore[arg-type]
+                source_integrity_verified=r.source_integrity_verified,
+                baseline_passed=int(comp.get("baseline_passed", base_run.passed if base_run else 0)),
+                baseline_failed=int(
+                    comp.get("baseline_failed", (base_run.failed + base_run.errors) if base_run else 0)
+                ),
+                baseline_coverage=base_run.coverage_percentage if base_run else None,
+                corrected_passed=int(comp.get("corrected_passed", corr_run.passed if corr_run else 0)),
+                corrected_failed=int(
+                    comp.get("corrected_failed", (corr_run.failed + corr_run.errors) if corr_run else 0)
+                ),
+                corrected_coverage=corr_run.coverage_percentage if corr_run else None,
+                coverage_delta=comp.get("coverage_delta"),
+                newly_passing_tests=list(comp.get("newly_passing_tests") or []),
+                unchanged_passing_tests=list(comp.get("unchanged_passing_tests") or []),
+                still_failing_tests=list(comp.get("still_failing_tests") or []),
+                regressed_tests=list(comp.get("regressed_tests") or []),
+                decision_reason=reason,
+                learning_pattern_id=lp.id if lp else None,
+                notes=[reason] if reason else [],
+                created_at=r.created_at,
+            )
+        )
+    return out

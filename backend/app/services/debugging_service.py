@@ -22,6 +22,7 @@ from app.schemas.schemas import (
 )
 from app.services.exceptions import GroqRateLimitError, GroqServiceError
 from app.services.groq_client import call_groq_structured
+from app.services.learning_service import retrieve_relevant_patterns
 from app.utils.path_safety import SecurityValidationError, validate_relative_path
 
 _SECRET_REDACTION_PATTERNS = [
@@ -51,6 +52,7 @@ STRICT RULES:
     {
       "test_name": "name of the failed test",
       "target_file": "exact relative source file path from the project",
+      "category": "One of: Arithmetic Error | Input Validation | Off-by-One Error | Conditional Logic | Incomplete Implementation | Security Weakness | Runtime Error | Logic Bug",
       "root_cause": "Clear explanation of why the test failed.",
       "linked_finding_summary": "Related Phase 1/2 static or AI finding if any, else null",
       "assumptions": ["Explicit assumption about intended behavior"],
@@ -190,6 +192,36 @@ def _trim_source_context(content: str, traceback_text: str) -> str:
     return content[:_MAX_SOURCE_CHARS_PER_FILE]
 
 
+def _infer_bug_category(
+    groq_category: Optional[str],
+    ai_issue_type: Optional[str],
+    static_category: Optional[str],
+    root_cause: str,
+    orig_snippet: str,
+) -> str:
+    """Resolve a specific, non-collapsed defect category for learning isolation."""
+    if groq_category and groq_category.strip() and groq_category.strip().lower() != "logic bug":
+        return groq_category.strip()[:64]
+    text = f"{root_cause} {orig_snippet}".lower()
+    if static_category == "Security" or ai_issue_type == "Security Risk":
+        return "Security Weakness"
+    if ai_issue_type == "Placeholder" or "notimplemented" in text or re.search(r"\bpass\b", orig_snippet):
+        return "Incomplete Implementation"
+    if "off-by-one" in text or "off by one" in text or "indexerror" in text or "range(len" in text:
+        return "Off-by-One Error"
+    if ai_issue_type == "Validation Gap" or "validation" in text or "negative" in text or "valueerror" in text:
+        return "Input Validation"
+    if "condition" in text or "threshold" in text or "<=" in orig_snippet or ">=" in orig_snippet or "<" in orig_snippet:
+        return "Conditional Logic"
+    if "discount" in text or "percent" in text or "arithmetic" in text or "formula" in text or "zerodivision" in text:
+        return "Arithmetic Error"
+    if groq_category and groq_category.strip():
+        return groq_category.strip()[:64]
+    if ai_issue_type:
+        return ai_issue_type[:64]
+    return "Logic Bug"
+
+
 def _batch_failures(
     failing_results: list[TestResult],
     source_files: dict[str, str],
@@ -320,11 +352,27 @@ def run_runtime_debugging(
             )[:4]
         )
 
+        batch_query = f"{failures_block}\n{files_block}"
+        learned_hits = retrieve_relevant_patterns(
+            db,
+            batch_query,
+            query_chunks=[source_files[rel][:3000] for rel in relevant_files if rel in source_files],
+        )
+        learned_block = (
+            "\n".join(
+                f"- [{p.category}] (sim={p.similarity_score}): {p.pattern} -> Strategy: {p.correction_strategy}"
+                for p in learned_hits
+            )
+            if learned_hits
+            else "None"
+        )
+
         user_prompt = (
             f"Project: {project.name}\n"
             f"Test Run ID: {test_run.id}\n\n"
             f"Failed / Errored Tests:\n{failures_block}\n\n"
             f"Prior Static & AI Findings:\n{context_findings or 'None'}\n\n"
+            f"Advisory Verified Patterns From Learning Memory:\n{learned_block}\n\n"
             f"Relevant Source Files:\n{files_block}"
         )
 
@@ -340,10 +388,7 @@ def run_runtime_debugging(
             retry_secs = max(1, math.ceil(exc.retry_after_seconds or 5.0))
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail=(
-                    f"{exc} Wait ~{retry_secs}s and retry. "
-                    "Previous analysis and test results remain preserved."
-                ),
+                detail=f"{exc} Previous analysis and test results remain preserved.",
                 headers={"Retry-After": str(retry_secs)},
             ) from exc
         except GroqServiceError as exc:
@@ -441,10 +486,19 @@ def run_runtime_debugging(
                     best_static.line_number if best_static else None
                 )
 
+            resolved_category = _infer_bug_category(
+                groq_category=item.category,
+                ai_issue_type=best_ai.issue_type if best_ai else None,
+                static_category=best_static.category if best_static else None,
+                root_cause=item.root_cause,
+                orig_snippet=orig_snippet,
+            )
+
             proposals.append(
                 DebugProposalResponse(
                     test_name=item.test_name,
                     target_file=rel_target,
+                    category=resolved_category,
                     defect_title=resolved_title,
                     severity=resolved_severity,  # type: ignore[arg-type]
                     line_number=line_num,

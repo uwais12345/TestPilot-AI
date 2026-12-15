@@ -307,6 +307,7 @@ export interface TestRunResponse {
 export interface DebugProposal {
   test_name: string;
   target_file: string;
+  category?: string | null;
   defect_title?: string | null;
   severity?: SeverityLevel | null;
   line_number?: number | null;

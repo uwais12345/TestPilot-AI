@@ -235,7 +235,11 @@ def run_ai_project_analysis(
         + " "
         + "\n".join(content[:1500] for _, content, _ in source_entries[:5])
     )
-    retrieved_patterns = retrieve_relevant_patterns(db, learning_query)
+    retrieved_patterns = retrieve_relevant_patterns(
+        db,
+        learning_query,
+        query_chunks=[content[:3000] for _, content, _ in source_entries],
+    )
     learning_block = (
         "\n".join(
             f"- [{p.category}] (sim={p.similarity_score}): {p.pattern} -> Strategy: {p.correction_strategy}"
@@ -294,10 +298,7 @@ def run_ai_project_analysis(
         db.commit()
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=(
-                f"{exc} Wait ~{retry_secs}s and retry. "
-                "Previous analysis and test results remain preserved."
-            ),
+            detail=f"{exc} Previous analysis and test results remain preserved.",
             headers={"Retry-After": str(retry_secs)},
         ) from exc
     except GroqServiceError as exc:

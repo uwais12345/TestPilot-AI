@@ -216,9 +216,19 @@ export const api = {
       }
     ),
 
+  listFixVerifications: (projectId: string) =>
+    requestJson<FixVerificationResponse[]>(
+      `/api/projects/${encodeURIComponent(projectId)}/fix-verifications`
+    ),
+
   listLearningPatterns: () => requestJson<LearningPattern[]>("/api/learning/patterns"),
 
-  getLearningStats: () => requestJson<LearningStats>("/api/learning/stats"),
+  getLearningStats: (projectId?: string) =>
+    requestJson<LearningStats>(
+      projectId
+        ? `/api/learning/stats?project_id=${encodeURIComponent(projectId)}`
+        : "/api/learning/stats"
+    ),
 
   submitLearningFeedback: (patternId: string, feedback: "accepted" | "rejected") =>
     requestJson<LearningPattern>(
