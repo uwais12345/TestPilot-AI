@@ -3,11 +3,18 @@ import type {
   AIStatusResponse,
   AnalysisSummary,
   AnalyzeRunResponse,
+  ConsolidatedQualityReport,
+  DebugAnalysisResponse,
   FindingsListResponse,
+  FixVerificationResponse,
   GeneratedTestsListResponse,
+  LearningPattern,
+  LearningStats,
   Project,
   ProjectFilesResponse,
+  RunnerStatusResponse,
   SourceFileResponse,
+  TestRunResponse,
 } from "../types/api";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
@@ -33,6 +40,8 @@ export const api = {
   health: () => requestJson<{ status: string; service: string; phase: string }>("/api/health"),
 
   aiStatus: () => requestJson<AIStatusResponse>("/api/ai/status"),
+
+  runnerStatus: () => requestJson<RunnerStatusResponse>("/api/runner/status"),
 
   listProjects: () => requestJson<Project[]>("/api/projects"),
 
@@ -98,4 +107,85 @@ export const api = {
     requestJson<GeneratedTestsListResponse>(
       `/api/projects/${encodeURIComponent(projectId)}/tests`
     ),
+
+  runTestsInSandbox: (
+    projectId: string,
+    selectedTestIds: string[],
+    includeExistingTests: boolean,
+    permissionGranted: boolean
+  ) =>
+    requestJson<TestRunResponse>(`/api/projects/${encodeURIComponent(projectId)}/tests/run`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        selected_test_ids: selectedTestIds,
+        include_existing_tests: includeExistingTests,
+        permission_granted: permissionGranted,
+      }),
+    }),
+
+  listTestRuns: (projectId: string) =>
+    requestJson<TestRunResponse[]>(`/api/projects/${encodeURIComponent(projectId)}/test-runs`),
+
+  getTestRun: (runId: string) =>
+    requestJson<TestRunResponse>(`/api/test-runs/${encodeURIComponent(runId)}`),
+
+  debugTestRun: (runId: string, sourceSharingConsent: boolean, testResultId?: string | null) =>
+    requestJson<DebugAnalysisResponse>(`/api/test-runs/${encodeURIComponent(runId)}/debug`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source_sharing_consent: sourceSharingConsent,
+        test_result_id: testResultId ?? null,
+      }),
+    }),
+
+  getDebugAnalysis: (runId: string) =>
+    requestJson<DebugAnalysisResponse | null>(`/api/test-runs/${encodeURIComponent(runId)}/debug`),
+
+  verifyFixInSandbox: (
+    projectId: string,
+    payload: {
+      approval_granted: boolean;
+      baseline_run_id: string;
+      target_file: string;
+      original_snippet: string;
+      replacement_snippet: string;
+      finding_id?: string | null;
+      bug_category?: string;
+      root_cause?: string | null;
+      correction_strategy?: string | null;
+      save_to_learning_memory?: boolean;
+    }
+  ) =>
+    requestJson<FixVerificationResponse>(
+      `/api/projects/${encodeURIComponent(projectId)}/verify-fix`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  listLearningPatterns: () => requestJson<LearningPattern[]>("/api/learning/patterns"),
+
+  getLearningStats: () => requestJson<LearningStats>("/api/learning/stats"),
+
+  submitLearningFeedback: (patternId: string, feedback: "accepted" | "rejected") =>
+    requestJson<LearningPattern>(
+      `/api/learning/${encodeURIComponent(patternId)}/feedback`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ feedback }),
+      }
+    ),
+
+  getQualityReport: (projectId: string) =>
+    requestJson<ConsolidatedQualityReport>(
+      `/api/projects/${encodeURIComponent(projectId)}/report`
+    ),
+
+  getReportExportUrl: (projectId: string, format: "markdown" | "json") =>
+    `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/report/export?format=${format}`,
 };

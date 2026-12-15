@@ -1,52 +1,57 @@
-# TestPilot AI — Phase 1: Foundation and Static Code Analysis
+# TestPilot AI — Self-Learning AI System for Intelligent Software Testing and Bug Detection
 
-**TestPilot AI** is an AI-powered software quality assurance platform developed for Python codebases.  
-Phase 1 establishes the security-hardened full-stack foundation: isolated project ingestion, AST parsing & dependency discovery, Ruff static analysis, Bandit security scanning, AST-based code quality & duplication metrics, SQLite persistence, and a dark-theme developer code inspection workspace.
-
-> **Important Security Boundaries (Phase 1):**
-> - Uploaded or cloned source code is **never executed** and its dependencies are **never installed**.
-> - Original project files are **never modified** (auto-fixing is disabled).
-> - Unit tests inside imported projects (including `demo_project/tests/`) are **not executed** until Phase 3.
+**TestPilot AI** is a full-stack, security-conscious software quality assurance platform built for Python codebases (Shortfundly Private Limited AI Engineer assessment). It combines AST parsing, Ruff static analysis, Bandit security scanning, Groq LLM defect reasoning, automated Pytest generation, isolated Docker test execution with Coverage.py, sandboxed fix verification, persistent TF-IDF self-learning memory, and consolidated quality reporting.
 
 ---
 
-## Project Structure
+## Problem Statement
+Manual code review and static linters alone miss semantic/business-logic bugs, while running untrusted code or AI-generated tests directly on a developer workstation introduces security risks. TestPilot AI bridges static analysis, LLM reasoning, and isolated runtime verification without executing untrusted code on the host or silently mutating original source files.
+
+---
+
+## Key Features
+- **Security-Hardened Ingestion:** `.zip` upload (symlink, path traversal, and ZIP-bomb protection), public `https://github.com` shallow clone (`shell=False`, hooks & submodules disabled), and built-in *Buggy Store* demo project.
+- **AST & Dependency Analysis:** Parses Python files via `ast.parse` without execution, classifies `internal`/`stdlib`/`external`/`declared` (`requirements.txt`, `pyproject.toml`) dependencies, isolates syntax errors, and flags placeholder stubs.
+- **Static, Security & Quality Analysis:** Runs Ruff (`--isolated --no-fix`) and Bandit (trusted INI, isolated cache) with strict `ScannerExecutionError` handling, plus cyclomatic complexity, nesting depth, and normalized AST SHA-256 duplicate detection.
+- **Groq AI Defect Reasoning & Pytest Generation:** Uses `openai/gpt-oss-120b` (fallback `openai/gpt-oss-20b`) with Pydantic JSON validation, secret redaction, and AST syntax validation for generated Pytest suites.
+- **Isolated Docker Test Execution & Coverage:** Ephemeral Linux container (`testpilot-runner:py312`, `--network none`, `512m` RAM, `1` CPU, `pids-limit 64`, `--read-only`, `--cap-drop ALL`, `UID 10001`) requiring explicit user permission, producing JUnit XML outcomes and measured source coverage (tests excluded).
+- **AI Debugging & Temporary Sandbox Fix Verification:** Requires explicit source-sharing consent for Groq debugging and separate approval to test unified diffs **only** inside a fresh temporary sandbox copy, preserving SHA-256 integrity of original workspace files.
+- **Persistent Self-Learning Memory:** Uses `scikit-learn` TF-IDF cosine similarity over SQLite-persisted verified patterns (`threshold=0.12`, `top_k=3`) to provide advisory context in future AI analyses (never retraining model weights or retrieving rejected patterns).
+- **Consolidated Quality Report & Export:** Aggregates persisted Phase 1–3 records into the UI **Quality Report** tab with Markdown, JSON, and Print-to-PDF export.
+
+---
+
+## Technology Stack
+- **Frontend:** React 18, Vite 6, TypeScript, Tailwind CSS, Lucide Icons
+- **Backend:** Python 3.12, FastAPI, SQLAlchemy 2.0, Pydantic v2, SQLite
+- **Analyzers & Testing:** Python `ast`, Ruff `0.8.4`, Bandit `1.8.0`, Pytest `8.3.4`, `pytest-cov` `6.0.0`, Coverage `7.6.10`
+- **AI & Retrieval:** Groq API (`openai/gpt-oss-120b` / `openai/gpt-oss-20b`), `scikit-learn` `1.6.1` TF-IDF cosine similarity
+- **Sandbox Execution:** Docker Engine (Linux containers on Windows Docker Desktop / WSL 2)
+
+---
+
+## System Architecture
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for pipeline diagrams and component details.
 
 ```text
 shortfundly_Task/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py
-│   │   ├── config.py
-│   │   ├── database.py
-│   │   ├── trusted_bandit.ini
-│   │   ├── models/
-│   │   ├── schemas/
-│   │   ├── routes/
-│   │   ├── services/
-│   │   │   ├── project_service.py
-│   │   │   ├── parser_service.py
-│   │   │   ├── static_analysis_service.py
-│   │   │   ├── security_analysis_service.py
-│   │   │   ├── quality_service.py
-│   │   │   └── analysis_service.py
-│   │   └── utils/
-│   │       └── path_safety.py
+│   │   ├── main.py, config.py, database.py, trusted_bandit.ini
+│   │   ├── models/entities.py
+│   │   ├── schemas/schemas.py
+│   │   ├── routes/api.py
+│   │   ├── services/ (project, parser, static, security, quality, analysis,
+│   │   │              groq_client, ai_analysis, test_generation,
+│   │   │              test_execution, test_result, debugging,
+│   │   │              fix_verification, learning, report, exceptions)
+│   │   └── utils/path_safety.py
+│   ├── docker/Dockerfile.runner
 │   ├── tests/
 │   └── requirements.txt
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── hooks/
-│   │   ├── services/api.ts
-│   │   ├── types/api.ts
-│   │   ├── utils/severity.ts
-│   │   └── App.tsx
-│   ├── package.json
-│   └── vite.config.ts
-├── demo_project/          # "Buggy Store" defective sample project
-├── docs/
-│   └── PHASE_1_REPORT.md
+├── frontend/src/
+├── demo_project/          # "Buggy Store" intentionally defective sample app
+├── docs/                  # PHASE_1..4_REPORT.md, ARCHITECTURE.md, FINAL_QUALITY_REPORT.md, etc.
 ├── .env.example
 ├── .gitignore
 └── README.md
@@ -54,64 +59,125 @@ shortfundly_Task/
 
 ---
 
-## Windows Setup & Startup Commands
+## Prerequisites & Windows Installation
 
 ### Prerequisites
 - **Python 3.12+**
 - **Node.js 20+** and **npm**
-- **Git** (for cloning public `https://github.com` repositories)
+- **Git**
+- **Docker Desktop** (Linux containers / WSL 2 enabled)
+- **Groq API Key** (free or paid tier from Groq Console)
 
-### 1. Configure Environment (Optional)
+### 1. Clone & Configure Environment
 ```powershell
-Copy-Item .env.example .env
+git clone https://github.com/uwais12345/TestPilot-AI.git
+Set-Location TestPilot-AI
+Copy-Item .env.example backend\.env
+```
+Edit `backend\.env` and set your key (never commit `backend\.env`):
+```dotenv
+GROQ_API_KEY=your_groq_api_key_here
+GROQ_MODEL=openai/gpt-oss-120b
+GROQ_FALLBACK_MODEL=openai/gpt-oss-20b
+GROQ_TIMEOUT_SECONDS=60
 ```
 
-### 2. Backend Setup & Startup (FastAPI on `127.0.0.1:8000`)
+### 2. Backend Setup
 ```powershell
 python -m venv backend\.venv
 backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+```
+
+### 3. Build the Isolated Docker Test Runner Image
+```powershell
+docker build -t testpilot-runner:py312 -f backend\docker\Dockerfile.runner backend\docker
+```
+
+### 4. Frontend Setup
+```powershell
+Set-Location frontend
+npm install
+Set-Location ..
+```
+
+---
+
+## Startup Commands (Windows PowerShell)
+
+**Terminal 1 — FastAPI Backend (`http://127.0.0.1:8000`):**
+```powershell
 Set-Location backend
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-### 3. Frontend Setup & Startup (Vite + React on `127.0.0.1:5173`)
-Open a second PowerShell terminal in the repository root:
+**Terminal 2 — React Vite Frontend (`http://127.0.0.1:5173`):**
 ```powershell
 Set-Location frontend
-npm install
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Open `http://127.0.0.1:5173` in your browser, click **Load Demo Project**, and click **Run Analysis**.
+Open `http://127.0.0.1:5173` in Chrome. Follow [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md) for the complete walkthrough.
 
 ---
 
-## Running Verification Tests
-
-### Backend Application Tests (Pytest)
+## Testing Commands
 ```powershell
+# Backend application tests (trusted suite)
 backend\.venv\Scripts\python.exe -m pytest backend\tests -v
-```
 
-### Frontend Production Build
-```powershell
+# Frontend TypeScript check & production build
 Set-Location frontend
 npm run build
 ```
 
 ---
 
-## API Endpoints
-
-| Method | Path | Purpose |
+## API Endpoint Summary
+| Method | Endpoint | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/health` | Check backend health |
-| `POST` | `/api/projects/upload` | Upload and safely extract a Python project ZIP |
-| `POST` | `/api/projects/import` | Import a public `https://github.com` repository |
-| `POST` | `/api/projects/demo` | Create an isolated copy of the *Buggy Store* demo project |
+| `GET` | `/api/health` | Backend health and release phase |
+| `GET` | `/api/ai/status` | Groq connectivity & model availability (sanitized) |
+| `GET` | `/api/runner/status` | Docker Engine & `testpilot-runner:py312` readiness |
+| `POST` | `/api/projects/upload` | Safe Python `.zip` project upload |
+| `POST` | `/api/projects/import` | Shallow public `https://github.com` clone |
+| `POST` | `/api/projects/demo` | Load isolated *Buggy Store* demo copy |
 | `GET` | `/api/projects` | List imported projects |
-| `GET` | `/api/projects/{project_id}/files` | Return the filtered source file tree |
-| `GET` | `/api/projects/{project_id}/source?path=...` | Safely return a validated relative source file |
-| `POST` | `/api/projects/{project_id}/analyze` | Run AST, Ruff, Bandit, and Quality Engine analysis |
-| `GET` | `/api/projects/{project_id}/findings` | Return persisted static analysis findings |
-| `GET` | `/api/projects/{project_id}/summary` | Return metrics, dependencies, logs, and summary |
+| `GET` | `/api/projects/{id}/files` | Filtered workspace file tree |
+| `GET` | `/api/projects/{id}/source?path=...` | Validated relative source reader |
+| `POST` | `/api/projects/{id}/analyze` | Run AST, Ruff, Bandit, and Quality Engine |
+| `GET` | `/api/projects/{id}/findings` | Persisted Phase 1 static findings |
+| `GET` | `/api/projects/{id}/summary` | Metrics, dependencies, and logs |
+| `POST` | `/api/projects/{id}/ai-analyze` | Run Groq AI defect reasoning (with TF-IDF memory) |
+| `GET` | `/api/projects/{id}/ai-findings` | Persisted AI findings & retrieved patterns |
+| `POST` | `/api/projects/{id}/tests/generate` | Generate AST-validated Pytest suites |
+| `GET` | `/api/projects/{id}/tests` | List generated Pytest suites |
+| `POST` | `/api/projects/{id}/tests/run` | Permission-gated Docker test execution |
+| `GET` | `/api/projects/{id}/test-runs` | List test execution history |
+| `GET` | `/api/test-runs/{run_id}` | Detailed test results and coverage |
+| `POST` | `/api/test-runs/{run_id}/debug` | Consent-gated Groq failure debugging |
+| `POST` | `/api/projects/{id}/verify-fix` | Approved temporary sandbox patch verification |
+| `GET` | `/api/learning/patterns` | List persistent verified bug patterns |
+| `GET` | `/api/learning/stats` | Learning memory statistics |
+| `POST` | `/api/learning/{id}/feedback` | Record `accepted` or `rejected` feedback |
+| `GET` | `/api/projects/{id}/report` | Consolidated JSON quality report |
+| `GET` | `/api/projects/{id}/report/export` | Download Markdown (`?format=markdown`) or JSON report |
+
+---
+
+## Verified Demonstration Results (*Buggy Store*)
+- **Application Tests:** `25 passed, 0 failed, 0 skipped` (`pytest backend\tests -v`), `npm run build` passed.
+- **Static Analysis:** `29` findings (`AST: 2`, `Ruff: 11`, `Bandit: 11`, `Quality Engine: 5`) across `7` Python files (`148` code LOC).
+- **Groq AI Analysis:** `openai/gpt-oss-120b` identified logical, edge-case, validation, and security defects.
+- **Docker Baseline Run (`62da5cb0`):** `12` executed tests (`5` existing + `7` AI-generated `test_calculator_ai.py`): `4` passed, `8` failed, `32.14%` source coverage.
+- **Temporary Sandbox Fix Verification (`calculator.py::calculate_discount`):** `7` passed, `5` failed (`+3` newly passing, `0` regressions), coverage `32.14%` &rarr; `34.48%`, status `Partially Verified`, SHA-256 original workspace hashes unchanged.
+- **Self-Learning Retrieval:** Stored verified pattern `183b5f92` and retrieved it automatically (`similarity_score=0.2028`) when analyzing a second project (`second_store.zip`).
+
+---
+
+## Known Limitations & Future Improvements
+- **Python-Only Scope:** Initial release supports Python projects only.
+- **Container Isolation:** Hardened Docker flags (`--network none`, `--read-only`, `512m`, `UID 10001`, `--cap-drop ALL`) reduce host risk but do not form an absolute security guarantee.
+- **Untrusted Dependencies:** Imported `requirements.txt` packages outside the runner image (`pytest`, `pytest-cov`, `coverage`, `requests`, `PyYAML`, `pydantic`) are not auto-installed.
+- **Groq Free-Tier Limits:** Configured `on_demand` models have an `8,000 TPM` limit; automatic `Retry-After` backoff and fallback mitigate transient `429` limits.
+- **Automated Browser Check:** Chrome DevTools MCP could not attach (`DevToolsActivePort` inactive on host); manual browser verification steps are documented in [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md).
+- **Future Improvements:** Multi-language support, isolated per-language runner images, async job queue (Celery/Redis) for multi-user scale, and CI/CD PR webhook integration.

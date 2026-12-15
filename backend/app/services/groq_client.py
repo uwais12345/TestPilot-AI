@@ -165,12 +165,47 @@ def _single_completion(
     return content, prompt_tokens, completion_tokens
 
 
+def _extract_retry_seconds(err_msg: str) -> float:
+    match = re.search(r"try again in\s+([0-9]+(?:\.[0-9]+)?)s", err_msg, re.IGNORECASE)
+    if match:
+        return min(float(match.group(1)) + 1.5, 25.0)
+    return 4.0
+
+
+def _call_with_rate_limit_retry(
+    api_key: str,
+    model: str,
+    messages: list[dict[str, str]],
+    temperature: float,
+    max_tokens: int,
+    use_json_mode: bool,
+) -> tuple[str, int, int]:
+    """Execute a single completion with bounded Retry-After backoff on HTTP 429."""
+    for attempt in range(3):
+        try:
+            return _single_completion(
+                api_key=api_key,
+                model=model,
+                messages=messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                use_json_mode=use_json_mode,
+            )
+        except GroqServiceError as exc:
+            err_str = str(exc)
+            if "HTTP 429" in err_str and attempt < 2:
+                time.sleep(_extract_retry_seconds(err_str))
+                continue
+            raise
+    raise GroqServiceError(f"Groq API exhausted rate-limit retries on model {model}.")
+
+
 def call_groq_structured(
     system_prompt: str,
     user_prompt: str,
     response_model: type[T],
     temperature: float = 0.1,
-    max_tokens: int = 8192,
+    max_tokens: int = 3500,
 ) -> GroqCallResult[T]:
     """Call Groq chat completions in JSON mode, validate with Pydantic, and fallback if needed."""
     api_key = _require_api_key()
@@ -191,7 +226,7 @@ def call_groq_structured(
         ]
         try:
             try:
-                raw_content, p_tok, c_tok = _single_completion(
+                raw_content, p_tok, c_tok = _call_with_rate_limit_retry(
                     api_key=api_key,
                     model=model_name,
                     messages=messages,
@@ -200,8 +235,9 @@ def call_groq_structured(
                     use_json_mode=True,
                 )
             except GroqServiceError as first_exc:
-                if "HTTP 400" in str(first_exc):
-                    raw_content, p_tok, c_tok = _single_completion(
+                err_str = str(first_exc)
+                if "HTTP 400" in err_str:
+                    raw_content, p_tok, c_tok = _call_with_rate_limit_retry(
                         api_key=api_key,
                         model=model_name,
                         messages=messages,
@@ -264,6 +300,8 @@ def call_groq_structured(
             # Do not retry authentication errors on fallback model
             if "HTTP 401" in str(exc):
                 raise GroqServiceError(str(exc)) from exc
+            if "HTTP 429" in str(exc) or "HTTP 413" in str(exc):
+                time.sleep(_extract_retry_seconds(str(exc)))
             continue
 
     raise GroqServiceError(f"Groq structured completion failed across models: {last_error}")

@@ -241,7 +241,7 @@ def generate_tests_for_project(
                 user_prompt=user_prompt,
                 response_model=GroqGeneratedTestPayload,
                 temperature=0.1,
-                max_tokens=8192,
+                max_tokens=3000,
             )
         except GroqServiceError as exc:
             raise HTTPException(
@@ -266,7 +266,7 @@ def generate_tests_for_project(
                     user_prompt=repair_prompt,
                     response_model=GroqGeneratedTestPayload,
                     temperature=0.0,
-                    max_tokens=8192,
+                    max_tokens=3000,
                 )
                 test_code = repaired.data.test_code
                 call_res = repaired

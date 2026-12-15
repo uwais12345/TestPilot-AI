@@ -243,7 +243,7 @@ class AIFindingResponse(BaseModel):
 
 
 class AIAnalysisRunResponse(BaseModel):
-    """Response for running or fetching Phase 2 AI analysis results."""
+    """Response for running or fetching Phase 2/3 AI analysis results."""
 
     ai_analysis_id: Optional[str] = None
     project_id: str
@@ -255,6 +255,7 @@ class AIAnalysisRunResponse(BaseModel):
     completion_tokens: int = 0
     latency_ms: int = 0
     files_analyzed: int = 0
+    retrieved_patterns: list["RetrievedPatternInfo"] = Field(default_factory=list)
     created_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
     findings: list[AIFindingResponse] = Field(default_factory=list)
@@ -317,3 +318,387 @@ class GeneratedTestsListResponse(BaseModel):
     project_id: str
     total_tests: int
     tests: list[GeneratedTestResponse]
+
+
+# ---------------------------------------------------------------------------
+# Phase 3: Secure Docker Test Execution, Debugging, Fix Verification & Learning
+# ---------------------------------------------------------------------------
+
+VerificationStatus = Literal[
+    "Unverified",
+    "Verified for Tested Behaviour",
+    "Partially Verified",
+    "Regression Detected",
+    "Verification Failed",
+    "Blocked",
+]
+
+
+class RunnerStatusResponse(BaseModel):
+    """Docker CLI, engine, and isolated runner image readiness."""
+
+    docker_available: bool
+    image_ready: bool
+    runner_image: str
+    docker_version: Optional[str] = None
+    os_type: Optional[str] = None
+    security_profile: dict[str, str | int | bool] = Field(default_factory=dict)
+    unsupported_dependency_policy: str
+    error: Optional[str] = None
+
+
+class TestRunRequest(BaseModel):
+    """Permission-controlled request to run selected tests inside Docker."""
+
+    selected_test_ids: list[str] = Field(default_factory=list)
+    include_existing_tests: bool = True
+    permission_granted: bool = False
+
+
+class TestCaseResultResponse(BaseModel):
+    """Individual test outcome parsed from JUnit XML."""
+
+    id: str
+    test_name: str
+    file_path: str
+    status: Literal["passed", "failed", "skipped", "error"]
+    duration_ms: int
+    failure_message: Optional[str] = None
+    traceback: Optional[str] = None
+
+
+class FileCoverageItem(BaseModel):
+    """Per-file measured coverage lines excluding test files."""
+
+    file_path: str
+    covered_lines: list[int] = Field(default_factory=list)
+    missing_lines: list[int] = Field(default_factory=list)
+    num_statements: int = 0
+    covered_count: int = 0
+    coverage_percentage: Optional[float] = None
+
+
+class CoverageReportResponse(BaseModel):
+    """Measured source code coverage report parsed from coverage.json."""
+
+    available: bool
+    total_percentage: Optional[float] = None
+    total_statements: int = 0
+    covered_statements: int = 0
+    files: list[FileCoverageItem] = Field(default_factory=list)
+    note: Optional[str] = None
+
+
+class TestRunResponse(BaseModel):
+    """Persisted Docker test execution and coverage summary."""
+
+    id: str
+    project_id: str
+    status: str
+    runner_type: str = "docker"
+    selected_test_ids: list[str] = Field(default_factory=list)
+    include_existing_tests: bool = True
+    total_tests: int = 0
+    passed: int = 0
+    failed: int = 0
+    skipped: int = 0
+    errors: int = 0
+    coverage_percentage: Optional[float] = None
+    coverage_report: Optional[CoverageReportResponse] = None
+    exit_code: Optional[int] = None
+    duration_ms: int = 0
+    stdout_excerpt: Optional[str] = None
+    stderr_excerpt: Optional[str] = None
+    started_at: datetime
+    completed_at: Optional[datetime] = None
+    results: list[TestCaseResultResponse] = Field(default_factory=list)
+
+
+class DebugRunRequest(BaseModel):
+    """Consent-controlled request to debug runtime test failures with Groq."""
+
+    source_sharing_consent: bool = False
+    test_result_id: Optional[str] = None
+
+
+class GroqDebugProposalItem(BaseModel):
+    """Strict structured JSON schema validated against Groq runtime debugging output."""
+
+    test_name: str = Field(..., min_length=1)
+    target_file: str = Field(..., min_length=1)
+    root_cause: str = Field(..., min_length=5)
+    linked_finding_summary: Optional[str] = None
+    assumptions: list[str] = Field(default_factory=list)
+    correction_strategy: str = Field(..., min_length=5)
+    original_lines: list[str] = Field(..., min_length=1)
+    replacement_lines: list[str] = Field(..., min_length=1)
+
+
+class GroqDebugPayload(BaseModel):
+    """Top-level structured JSON response expected from Groq failure debugging."""
+
+    summary: str = Field(..., min_length=5)
+    proposals: list[GroqDebugProposalItem] = Field(..., min_length=1)
+
+
+class DebugProposalResponse(BaseModel):
+    """Validated debugging explanation and unified diff ready for user review."""
+
+    test_name: str
+    target_file: str
+    root_cause: str
+    linked_finding_summary: Optional[str] = None
+    assumptions: list[str] = Field(default_factory=list)
+    correction_strategy: str
+    original_snippet: str
+    replacement_snippet: str
+    unified_diff: str
+    patch_syntax_valid: bool
+    patch_validation_error: Optional[str] = None
+
+
+class DebugAnalysisResponse(BaseModel):
+    """Persisted Groq runtime failure debugging report for a test run."""
+
+    id: str
+    test_run_id: str
+    project_id: str
+    model_used: str
+    summary_text: str
+    proposals: list[DebugProposalResponse] = Field(default_factory=list)
+    created_at: datetime
+
+
+class FixVerificationRequest(BaseModel):
+    """Explicitly approved request to verify a proposed patch in a temporary sandbox."""
+
+    approval_granted: bool = False
+    baseline_run_id: str = Field(..., min_length=1)
+    target_file: str = Field(..., min_length=1)
+    original_snippet: str = Field(..., min_length=1)
+    replacement_snippet: str = Field(..., min_length=1)
+    finding_id: Optional[str] = None
+    bug_category: str = "Logic Bug"
+    root_cause: Optional[str] = None
+    correction_strategy: Optional[str] = None
+    save_to_learning_memory: bool = True
+
+
+class FixVerificationResponse(BaseModel):
+    """Before-and-after sandbox verification comparison and source integrity check."""
+
+    id: str
+    project_id: str
+    finding_id: Optional[str] = None
+    target_file: str
+    baseline_run_id: str
+    corrected_run_id: Optional[str] = None
+    proposed_diff: str
+    verification_status: VerificationStatus
+    source_integrity_verified: bool
+    baseline_passed: int = 0
+    baseline_failed: int = 0
+    baseline_coverage: Optional[float] = None
+    corrected_passed: int = 0
+    corrected_failed: int = 0
+    corrected_coverage: Optional[float] = None
+    coverage_delta: Optional[float] = None
+    newly_passing_tests: list[str] = Field(default_factory=list)
+    regressed_tests: list[str] = Field(default_factory=list)
+    learning_pattern_id: Optional[str] = None
+    notes: list[str] = Field(default_factory=list)
+    created_at: datetime
+
+
+class LearningPatternResponse(BaseModel):
+    """Persistent verified bug pattern stored for TF-IDF similarity retrieval."""
+
+    id: str
+    language: str
+    category: str
+    pattern: str
+    root_cause: str
+    fingerprint: str
+    correction_strategy: str
+    verification_id: Optional[str] = None
+    baseline_failed_tests: int = 0
+    corrected_failed_tests: int = 0
+    verification_status: str
+    user_feedback: Optional[str] = None
+    status: str
+    retrieval_count: int = 0
+    created_at: datetime
+    updated_at: datetime
+
+
+class RetrievedPatternInfo(BaseModel):
+    """Advisory pattern retrieved during AI analysis via TF-IDF cosine similarity."""
+
+    id: str
+    category: str
+    pattern: str
+    correction_strategy: str
+    similarity_score: float
+
+
+class LearningStatsResponse(BaseModel):
+    """Measured self-learning memory statistics (no fabricated accuracy percentages)."""
+
+    total_verified_patterns: int
+    rejected_correction_count: int
+    total_pattern_reuses: int
+    patterns_retrieved_in_latest_analysis: int
+    similarity_threshold: float
+    retrieval_method: str = "TF-IDF cosine similarity (scikit-learn)"
+
+
+class LearningFeedbackRequest(BaseModel):
+    """User feedback on a stored learning pattern."""
+
+    feedback: Literal["accepted", "rejected"]
+
+
+# ---------------------------------------------------------------------------
+# Phase 4: Consolidated Final Quality Report Schemas
+# ---------------------------------------------------------------------------
+
+
+class ReportProjectOverview(BaseModel):
+    project_id: str
+    project_name: str
+    source_type: str
+    source_url: Optional[str] = None
+    status: str
+    created_at: datetime
+    analysis_date: Optional[datetime] = None
+    language: str = "Python"
+    analyzed_files: int = 0
+    total_lines: int = 0
+    code_lines: int = 0
+    functions_count: int = 0
+    classes_count: int = 0
+    dependency_counts: dict[str, int] = Field(default_factory=dict)
+    dependencies: list[DependencyItem] = Field(default_factory=list)
+
+
+class ReportStaticSection(BaseModel):
+    available: bool
+    analysis_run_id: Optional[str] = None
+    total_findings: int = 0
+    tool_counts: dict[str, int] = Field(default_factory=dict)
+    severity_distribution: dict[str, int] = Field(default_factory=dict)
+    category_distribution: dict[str, int] = Field(default_factory=dict)
+    findings: list[FindingResponse] = Field(default_factory=list)
+
+
+class ReportAISection(BaseModel):
+    available: bool
+    ai_analysis_id: Optional[str] = None
+    model_used: Optional[str] = None
+    fallback_used: bool = False
+    summary_text: Optional[str] = None
+    total_findings: int = 0
+    logical_defects_count: int = 0
+    security_weaknesses_count: int = 0
+    other_findings_count: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    latency_ms: int = 0
+    findings: list[AIFindingResponse] = Field(default_factory=list)
+
+
+class ReportMaintainabilitySection(BaseModel):
+    available: bool
+    measured_metrics: Optional[MeasuredMetrics] = None
+    heuristic_metrics: Optional[HeuristicMetrics] = None
+    maintainability_findings: list[FindingResponse] = Field(default_factory=list)
+    note: str = (
+        "Measured metrics count AST entities directly; heuristic metrics use documented thresholds. "
+        "No arbitrary composite quality score is fabricated."
+    )
+
+
+class ReportTestingSection(BaseModel):
+    available: bool
+    test_run_id: Optional[str] = None
+    status: Optional[str] = None
+    existing_test_cases_count: int = 0
+    ai_generated_suites_count: int = 0
+    ai_generated_test_cases_count: int = 0
+    executed_total: int = 0
+    passed: int = 0
+    failed: int = 0
+    skipped: int = 0
+    errors: int = 0
+    duration_ms: int = 0
+    results: list[TestCaseResultResponse] = Field(default_factory=list)
+
+
+class ReportFixVerificationSection(BaseModel):
+    available: bool
+    verification_id: Optional[str] = None
+    target_file: Optional[str] = None
+    verification_status: Optional[str] = None
+    baseline_run_id: Optional[str] = None
+    corrected_run_id: Optional[str] = None
+    unified_diff: Optional[str] = None
+    baseline_passed: int = 0
+    baseline_failed: int = 0
+    corrected_passed: int = 0
+    corrected_failed: int = 0
+    newly_passing_tests: list[str] = Field(default_factory=list)
+    remaining_failing_tests: list[str] = Field(default_factory=list)
+    regressed_tests: list[str] = Field(default_factory=list)
+    baseline_coverage: Optional[float] = None
+    corrected_coverage: Optional[float] = None
+    coverage_delta: Optional[float] = None
+    source_integrity_verified: Optional[bool] = None
+
+
+class ReportSelfLearningSection(BaseModel):
+    total_verified_patterns: int = 0
+    rejected_correction_count: int = 0
+    total_pattern_reuses: int = 0
+    patterns_retrieved_in_latest_ai_run: int = 0
+    retrieved_patterns: list[RetrievedPatternInfo] = Field(default_factory=list)
+    stored_patterns: list[LearningPatternResponse] = Field(default_factory=list)
+    explanation: str = (
+        "Persistent feedback-based TF-IDF cosine similarity retrieval over verified bug patterns. "
+        "Groq LLM model weights are never retrained."
+    )
+
+
+class ReportSecuritySection(BaseModel):
+    docker_isolation_controls: dict[str, str | int | bool] = Field(default_factory=dict)
+    execution_permission_enforced: bool = True
+    external_ai_consent_required: bool = True
+    secret_redaction_enabled: bool = True
+    original_source_integrity: str
+    unsupported_dependency_policy: str
+    security_limitations: list[str] = Field(default_factory=list)
+
+
+class ReportConclusionSection(BaseModel):
+    major_identified_defects: list[str] = Field(default_factory=list)
+    verified_corrections: list[str] = Field(default_factory=list)
+    remaining_unresolved_defects: list[str] = Field(default_factory=list)
+    recommended_next_actions: list[str] = Field(default_factory=list)
+    known_limitations: list[str] = Field(default_factory=list)
+    evidence_based_summary: str
+
+
+class ConsolidatedQualityReportResponse(BaseModel):
+    """Evidence-backed quality report assembled exclusively from persisted SQLite records."""
+
+    report_generated_at: datetime
+    project_overview: ReportProjectOverview
+    finding_overlap_note: str
+    static_analysis: ReportStaticSection
+    ai_analysis: ReportAISection
+    maintainability: ReportMaintainabilitySection
+    automated_testing: ReportTestingSection
+    coverage: CoverageReportResponse
+    fix_verification: ReportFixVerificationSection
+    self_learning: ReportSelfLearningSection
+    security_and_integrity: ReportSecuritySection
+    final_conclusion: ReportConclusionSection

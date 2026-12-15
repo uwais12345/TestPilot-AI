@@ -23,7 +23,7 @@ def test_health_endpoint(test_client):
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "ok"
-    assert data["phase"] in {"1", "2"}
+    assert data["phase"] in {"1", "2", "3", "4"}
 
 
 def test_valid_zip_ingestion_and_file_tree(test_client):

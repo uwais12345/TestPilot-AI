@@ -5,12 +5,20 @@ import type {
   AIFinding,
   AIStatusResponse,
   AnalysisSummary,
+  ConsolidatedQualityReport,
+  DebugAnalysisResponse,
+  DebugProposal,
   FileTreeNode,
   Finding,
+  FixVerificationResponse,
   GeneratedTest,
+  LearningPattern,
+  LearningStats,
   Project,
   ProjectFilesResponse,
+  RunnerStatusResponse,
   SourceFileResponse,
+  TestRunResponse,
 } from "../types/api";
 
 function findFirstPythonFile(nodes: FileTreeNode[]): string | null {
@@ -46,12 +54,39 @@ export function useWorkspace() {
   const [generatedTests, setGeneratedTests] = useState<GeneratedTest[]>([]);
   const [issueMode, setIssueMode] = useState<"static" | "ai">("static");
 
+  // Phase 3 state
+  const [runnerStatus, setRunnerStatus] = useState<RunnerStatusResponse | null>(null);
+  const [testRuns, setTestRuns] = useState<TestRunResponse[]>([]);
+  const [activeTestRun, setActiveTestRun] = useState<TestRunResponse | null>(null);
+  const [debugAnalysis, setDebugAnalysis] = useState<DebugAnalysisResponse | null>(null);
+  const [fixVerification, setFixVerification] = useState<FixVerificationResponse | null>(null);
+  const [learningPatterns, setLearningPatterns] = useState<LearningPattern[]>([]);
+  const [learningStats, setLearningStats] = useState<LearningStats | null>(null);
+  const [qualityReport, setQualityReport] = useState<ConsolidatedQualityReport | null>(null);
+  const [isLoadingReport, setIsLoadingReport] = useState(false);
+
   const [isImporting, setIsImporting] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isAiAnalyzing, setIsAiAnalyzing] = useState(false);
   const [isGeneratingTests, setIsGeneratingTests] = useState(false);
+  const [isRunningTests, setIsRunningTests] = useState(false);
+  const [isDebugging, setIsDebugging] = useState(false);
+  const [isVerifyingFix, setIsVerifyingFix] = useState(false);
   const [isLoadingFile, setIsLoadingFile] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const refreshLearning = useCallback(async () => {
+    try {
+      const [patterns, stats] = await Promise.all([
+        api.listLearningPatterns(),
+        api.getLearningStats(),
+      ]);
+      setLearningPatterns(patterns);
+      setLearningStats(stats);
+    } catch {
+      // Non-fatal
+    }
+  }, []);
 
   const openFile = useCallback(async (projectId: string, filePath: string) => {
     setIsLoadingFile(true);
@@ -66,6 +101,29 @@ export function useWorkspace() {
     }
   }, []);
 
+  const selectTestRun = useCallback(async (run: TestRunResponse) => {
+    setActiveTestRun(run);
+    setFixVerification(null);
+    try {
+      const dbg = await api.getDebugAnalysis(run.id);
+      setDebugAnalysis(dbg);
+    } catch {
+      setDebugAnalysis(null);
+    }
+  }, []);
+
+  const refreshQualityReport = useCallback(async (projectId: string) => {
+    setIsLoadingReport(true);
+    try {
+      const rep = await api.getQualityReport(projectId);
+      setQualityReport(rep);
+    } catch {
+      // Non-fatal
+    } finally {
+      setIsLoadingReport(false);
+    }
+  }, []);
+
   const loadProjectWorkspace = useCallback(
     async (project: Project) => {
       setActiveProject(project);
@@ -73,21 +131,32 @@ export function useWorkspace() {
       setSelectedAiFinding(null);
       setSourceFile(null);
       setSelectedFilePath(null);
+      setDebugAnalysis(null);
+      setFixVerification(null);
       setError(null);
 
       try {
-        const [treeResp, findingsResp, summaryResp, aiResp, testsResp] = await Promise.all([
-          api.getProjectFiles(project.id),
-          api.getFindings(project.id),
-          api.getSummary(project.id),
-          api.getAiFindings(project.id),
-          api.listGeneratedTests(project.id),
-        ]);
+        const [treeResp, findingsResp, summaryResp, aiResp, testsResp, runsResp] =
+          await Promise.all([
+            api.getProjectFiles(project.id),
+            api.getFindings(project.id),
+            api.getSummary(project.id),
+            api.getAiFindings(project.id),
+            api.listGeneratedTests(project.id),
+            api.listTestRuns(project.id),
+          ]);
         setFilesData(treeResp);
         setFindings(findingsResp.findings);
         setSummary(summaryResp);
         setAiAnalysis(aiResp);
         setGeneratedTests(testsResp.tests);
+        setTestRuns(runsResp);
+        if (runsResp.length > 0) {
+          await selectTestRun(runsResp[0]);
+        } else {
+          setActiveTestRun(null);
+        }
+        await refreshQualityReport(project.id);
 
         const defaultFile = findFirstPythonFile(treeResp.tree);
         if (defaultFile) {
@@ -97,18 +166,24 @@ export function useWorkspace() {
         setError(err instanceof Error ? err.message : "Failed to load project workspace.");
       }
     },
-    [openFile]
+    [openFile, refreshQualityReport, selectTestRun]
   );
 
   const refreshInitialData = useCallback(async () => {
     try {
-      const [list, groqStatus] = await Promise.all([api.listProjects(), api.aiStatus()]);
+      const [list, groqStatus, dockerStatus] = await Promise.all([
+        api.listProjects(),
+        api.aiStatus(),
+        api.runnerStatus(),
+      ]);
       setProjects(list);
       setAiStatus(groqStatus);
+      setRunnerStatus(dockerStatus);
+      await refreshLearning();
     } catch {
       // Backend might still be starting on initial load
     }
-  }, []);
+  }, [refreshLearning]);
 
   useEffect(() => {
     void refreshInitialData();
@@ -191,7 +266,7 @@ export function useWorkspace() {
         const failedSummary = await api.getSummary(activeProject.id);
         setSummary(failedSummary);
       } catch {
-        // Ignore secondary summary fetch failure
+        // Ignore
       }
     } finally {
       setIsAnalyzing(false);
@@ -206,6 +281,7 @@ export function useWorkspace() {
       const result = await api.runAiAnalysis(activeProject.id);
       setAiAnalysis(result);
       setIssueMode("ai");
+      await refreshLearning();
       if (result.findings.length > 0) {
         const first = result.findings[0];
         setSelectedAiFinding(first);
@@ -217,7 +293,7 @@ export function useWorkspace() {
     } finally {
       setIsAiAnalyzing(false);
     }
-  }, [activeProject, openFile]);
+  }, [activeProject, openFile, refreshLearning]);
 
   const handleGenerateTests = useCallback(
     async (targetFile?: string | null) => {
@@ -235,6 +311,92 @@ export function useWorkspace() {
       }
     },
     [activeProject]
+  );
+
+  const handleRunTestsInSandbox = useCallback(
+    async (selectedTestIds: string[], includeExistingTests: boolean, permissionGranted: boolean) => {
+      if (!activeProject) return false;
+      setIsRunningTests(true);
+      setError(null);
+      setFixVerification(null);
+      setDebugAnalysis(null);
+      try {
+        const run = await api.runTestsInSandbox(
+          activeProject.id,
+          selectedTestIds,
+          includeExistingTests,
+          permissionGranted
+        );
+        setTestRuns((prev) => [run, ...prev]);
+        setActiveTestRun(run);
+        return true;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Docker test execution failed.");
+        return false;
+      } finally {
+        setIsRunningTests(false);
+      }
+    },
+    [activeProject]
+  );
+
+  const handleDebugTestRun = useCallback(
+    async (runId: string, sourceSharingConsent: boolean) => {
+      setIsDebugging(true);
+      setError(null);
+      try {
+        const res = await api.debugTestRun(runId, sourceSharingConsent);
+        setDebugAnalysis(res);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "AI failure debugging failed.");
+      } finally {
+        setIsDebugging(false);
+      }
+    },
+    []
+  );
+
+  const handleVerifyFixInSandbox = useCallback(
+    async (proposal: DebugProposal, approvalGranted: boolean) => {
+      if (!activeProject || !activeTestRun) return;
+      setIsVerifyingFix(true);
+      setError(null);
+      try {
+        const res = await api.verifyFixInSandbox(activeProject.id, {
+          approval_granted: approvalGranted,
+          baseline_run_id: activeTestRun.id,
+          target_file: proposal.target_file,
+          original_snippet: proposal.original_snippet,
+          replacement_snippet: proposal.replacement_snippet,
+          bug_category: "Logic Bug",
+          root_cause: proposal.root_cause,
+          correction_strategy: proposal.correction_strategy,
+          save_to_learning_memory: true,
+        });
+        setFixVerification(res);
+        const runs = await api.listTestRuns(activeProject.id);
+        setTestRuns(runs);
+        await refreshLearning();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Sandbox fix verification failed.");
+      } finally {
+        setIsVerifyingFix(false);
+      }
+    },
+    [activeProject, activeTestRun, refreshLearning]
+  );
+
+  const handleLearningFeedback = useCallback(
+    async (patternId: string, feedback: "accepted" | "rejected") => {
+      setError(null);
+      try {
+        await api.submitLearningFeedback(patternId, feedback);
+        await refreshLearning();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to update learning feedback.");
+      }
+    },
+    [refreshLearning]
   );
 
   const handleSelectFinding = useCallback(
@@ -276,10 +438,24 @@ export function useWorkspace() {
     generatedTests,
     issueMode,
     setIssueMode,
+    runnerStatus,
+    testRuns,
+    activeTestRun,
+    selectTestRun,
+    debugAnalysis,
+    fixVerification,
+    learningPatterns,
+    learningStats,
+    qualityReport,
+    isLoadingReport,
+    refreshQualityReport,
     isImporting,
     isAnalyzing,
     isAiAnalyzing,
     isGeneratingTests,
+    isRunningTests,
+    isDebugging,
+    isVerifyingFix,
     isLoadingFile,
     error,
     setError,
@@ -291,6 +467,10 @@ export function useWorkspace() {
     handleRunAnalysis,
     handleRunAiAnalysis,
     handleGenerateTests,
+    handleRunTestsInSandbox,
+    handleDebugTestRun,
+    handleVerifyFixInSandbox,
+    handleLearningFeedback,
     handleSelectFinding,
     handleSelectAiFinding,
   };

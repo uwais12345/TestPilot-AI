@@ -2,10 +2,12 @@ import { useState } from "react";
 import { AlertCircle, X } from "lucide-react";
 import { BottomPanel } from "./components/BottomPanel";
 import { CodeViewerPanel } from "./components/CodeViewerPanel";
+import { ExecutionPermissionModal } from "./components/ExecutionPermissionModal";
 import { FileExplorerPanel } from "./components/FileExplorerPanel";
 import { ImportModal } from "./components/ImportModal";
 import { IssuesPanel } from "./components/IssuesPanel";
 import { TopBar } from "./components/TopBar";
+import { api } from "./services/api";
 import { useWorkspace } from "./hooks/useWorkspace";
 
 export function App() {
@@ -24,10 +26,24 @@ export function App() {
     generatedTests,
     issueMode,
     setIssueMode,
+    runnerStatus,
+    testRuns,
+    activeTestRun,
+    selectTestRun,
+    debugAnalysis,
+    fixVerification,
+    learningPatterns,
+    learningStats,
+    qualityReport,
+    isLoadingReport,
+    refreshQualityReport,
     isImporting,
     isAnalyzing,
     isAiAnalyzing,
     isGeneratingTests,
+    isRunningTests,
+    isDebugging,
+    isVerifyingFix,
     isLoadingFile,
     error,
     setError,
@@ -39,11 +55,16 @@ export function App() {
     handleRunAnalysis,
     handleRunAiAnalysis,
     handleGenerateTests,
+    handleRunTestsInSandbox,
+    handleDebugTestRun,
+    handleVerifyFixInSandbox,
+    handleLearningFeedback,
     handleSelectFinding,
     handleSelectAiFinding,
   } = useWorkspace();
 
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [runTestsModalOpen, setRunTestsModalOpen] = useState(false);
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-charcoal-950 text-slate-200">
@@ -51,12 +72,17 @@ export function App() {
         projects={projects}
         activeProject={activeProject}
         aiStatus={aiStatus}
+        runnerStatus={runnerStatus}
         isImporting={isImporting}
         isAnalyzing={isAnalyzing}
         isAiAnalyzing={isAiAnalyzing}
         isGeneratingTests={isGeneratingTests}
+        isRunningTests={isRunningTests}
+        isDebugging={isDebugging}
+        isVerifyingFix={isVerifyingFix}
         onSelectProject={(p) => void loadProjectWorkspace(p)}
         onOpenImportModal={() => setImportModalOpen(true)}
+        onOpenRunTestsModal={() => setRunTestsModalOpen(true)}
         onLoadDemo={() => void handleLoadDemo()}
         onRunAnalysis={() => void handleRunAnalysis()}
         onRunAiAnalysis={() => void handleRunAiAnalysis()}
@@ -129,6 +155,31 @@ export function App() {
         isGeneratingTests={isGeneratingTests}
         hasActiveProject={Boolean(activeProject)}
         onGenerateTests={(target) => void handleGenerateTests(target)}
+        runnerStatus={runnerStatus}
+        testRuns={testRuns}
+        activeTestRun={activeTestRun}
+        onSelectTestRun={(run) => void selectTestRun(run)}
+        onOpenRunTestsModal={() => setRunTestsModalOpen(true)}
+        debugAnalysis={debugAnalysis}
+        isDebugging={isDebugging}
+        onDebugTestRun={(runId, consent) => void handleDebugTestRun(runId, consent)}
+        fixVerification={fixVerification}
+        isVerifyingFix={isVerifyingFix}
+        onVerifyFix={(proposal, approval) => void handleVerifyFixInSandbox(proposal, approval)}
+        learningPatterns={learningPatterns}
+        learningStats={learningStats}
+        onLearningFeedback={(id, fb) => void handleLearningFeedback(id, fb)}
+        activeProjectId={activeProject?.id ?? null}
+        qualityReport={qualityReport}
+        isLoadingReport={isLoadingReport}
+        onRefreshReport={() => {
+          if (activeProject) void refreshQualityReport(activeProject.id);
+        }}
+        onExportReport={(fmt) => {
+          if (activeProject) {
+            window.open(api.getReportExportUrl(activeProject.id, fmt), "_blank", "noopener");
+          }
+        }}
       />
 
       <ImportModal
@@ -138,6 +189,16 @@ export function App() {
         onUploadZip={handleUploadZip}
         onImportGitHub={handleImportGitHub}
         onLoadDemo={handleLoadDemo}
+      />
+
+      <ExecutionPermissionModal
+        open={runTestsModalOpen}
+        project={activeProject}
+        generatedTests={generatedTests}
+        runnerStatus={runnerStatus}
+        isRunningTests={isRunningTests}
+        onClose={() => setRunTestsModalOpen(false)}
+        onConfirmRun={handleRunTestsInSandbox}
       />
     </div>
   );

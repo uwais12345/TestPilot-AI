@@ -10,7 +10,7 @@ PROJECT_ROOT = BASE_DIR.parent
 
 
 class Settings(BaseSettings):
-    """Central configuration for TestPilot AI Phases 1 & 2."""
+    """Central configuration for TestPilot AI Phases 1, 2 & 3."""
 
     app_name: str = "TestPilot AI"
     app_env: str = "development"
@@ -37,6 +37,17 @@ class Settings(BaseSettings):
     groq_timeout_seconds: int = 60
     groq_api_base: str = "https://api.groq.com/openai/v1"
     max_ai_files_per_run: int = 12
+
+    # Phase 3 Docker runner & self-learning configuration
+    docker_runner_image: str = "testpilot-runner:py312"
+    docker_memory_limit: str = "512m"
+    docker_cpu_limit: str = "1"
+    docker_pids_limit: int = 64
+    docker_timeout_seconds: int = 60
+    docker_tmpfs_size: str = "64m"
+    max_artifact_bytes: int = 5 * 1024 * 1024
+    learning_similarity_threshold: float = 0.12
+    learning_top_k: int = 3
 
     model_config = SettingsConfigDict(
         env_file=(str(PROJECT_ROOT / ".env"), str(BASE_DIR / ".env")),

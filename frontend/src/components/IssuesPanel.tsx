@@ -189,6 +189,21 @@ export function IssuesPanel({
           {aiAnalysis.summary_text && (
             <p className="mt-1 leading-relaxed text-slate-300">{aiAnalysis.summary_text}</p>
           )}
+          {aiAnalysis.retrieved_patterns && aiAnalysis.retrieved_patterns.length > 0 && (
+            <div className="mt-2 rounded border border-emerald-500/30 bg-emerald-500/10 p-1.5 text-[10.5px]">
+              <span className="font-semibold text-emerald-300">
+                Learning Memory Used ({aiAnalysis.retrieved_patterns.length} pattern
+                {aiAnalysis.retrieved_patterns.length > 1 ? "s" : ""}):
+              </span>
+              <ul className="mt-0.5 space-y-0.5 text-emerald-100/90">
+                {aiAnalysis.retrieved_patterns.map((rp) => (
+                  <li key={rp.id} className="truncate">
+                    [{rp.category}] (sim {rp.similarity_score}) {rp.pattern}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
 

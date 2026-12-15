@@ -4,9 +4,14 @@ from app.models.entities import (
     AIAnalysis,
     AIFinding,
     AnalysisRun,
+    DebugAnalysis,
     Finding,
+    FixVerification,
     GeneratedTest,
+    LearningPattern,
     Project,
+    TestResult,
+    TestRun,
 )
 
 __all__ = [
@@ -16,4 +21,9 @@ __all__ = [
     "AIAnalysis",
     "AIFinding",
     "GeneratedTest",
+    "TestRun",
+    "TestResult",
+    "DebugAnalysis",
+    "FixVerification",
+    "LearningPattern",
 ]

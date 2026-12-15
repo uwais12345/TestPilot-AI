@@ -21,9 +21,11 @@ from app.schemas.schemas import (
     AIAnalysisRunResponse,
     AIFindingResponse,
     GroqAIAnalysisPayload,
+    RetrievedPatternInfo,
 )
 from app.services.exceptions import GroqServiceError
 from app.services.groq_client import call_groq_structured
+from app.services.learning_service import retrieve_relevant_patterns
 from app.services.parser_service import parse_project_workspace
 from app.utils.path_safety import is_ignored_dir
 
@@ -88,11 +90,11 @@ def _collect_source_files_for_ai(workspace_root: Path) -> list[tuple[str, str, i
             else:
                 non_test.append((rel, content, line_count))
 
-    combined = non_test + test_files
+    combined = non_test if non_test else test_files
     return combined[: settings.max_ai_files_per_run]
 
 
-def _format_numbered_source(rel_path: str, content: str, max_chars: int = 8000) -> str:
+def _format_numbered_source(rel_path: str, content: str, max_chars: int = 4500) -> str:
     lines = content.splitlines()
     numbered = "\n".join(f"{idx + 1}: {line}" for idx, line in enumerate(lines))
     if len(numbered) > max_chars:
@@ -154,18 +156,36 @@ def run_ai_project_analysis(db: Session, project: Project) -> AIAnalysisRunRespo
     line_limits = {rel: count for rel, _, count in source_entries}
 
     static_context_lines = [
-        f"- id={f.id} | {f.file_path}:{f.line_number} | {f.severity} | {f.detected_by} {f.rule_id} | {f.title}"
-        for f in static_findings[:30]
+        f"- {f.file_path}:{f.line_number} | {f.severity} | {f.rule_id} | {f.title[:80]}"
+        for f in static_findings[:15]
     ]
     symbol_context_lines = [
         f"- {s.file_path}:{s.line_number} {s.kind} {s.name}({', '.join(s.args)})"
         + (" [PLACEHOLDER]" if s.is_placeholder else "")
-        for s in parse_output.symbols[:60]
+        for s in parse_output.symbols[:30]
     ]
 
     files_block = "\n\n".join(
         _format_numbered_source(rel, content) for rel, content, _ in source_entries
     )
+    # Phase 3 Self-Learning Retrieval (advisory verified bug patterns via TF-IDF)
+    learning_query = (
+        " ".join(s.name for s in parse_output.symbols[:40])
+        + " "
+        + " ".join(f.title for f in static_findings[:15])
+        + " "
+        + "\n".join(content[:1500] for _, content, _ in source_entries[:5])
+    )
+    retrieved_patterns = retrieve_relevant_patterns(db, learning_query)
+    learning_block = (
+        "\n".join(
+            f"- [{p.category}] (sim={p.similarity_score}): {p.pattern} -> Strategy: {p.correction_strategy}"
+            for p in retrieved_patterns
+        )
+        if retrieved_patterns
+        else "None"
+    )
+
     user_prompt = (
         f"Project: {project.name}\n"
         f"Available Python Files: {list(line_limits.keys())}\n\n"
@@ -173,6 +193,8 @@ def run_ai_project_analysis(db: Session, project: Project) -> AIAnalysisRunRespo
         + ("\n".join(symbol_context_lines) if symbol_context_lines else "None")
         + "\n\nExisting Phase 1 Static/Security Findings:\n"
         + ("\n".join(static_context_lines) if static_context_lines else "None run yet")
+        + "\n\nAdvisory Verified Patterns From Learning Memory (use as advisory context only):\n"
+        + learning_block
         + f"\n\nSource Files (1-based line numbers):\n\n{files_block}"
     )
 
@@ -195,7 +217,7 @@ def run_ai_project_analysis(db: Session, project: Project) -> AIAnalysisRunRespo
             user_prompt=user_prompt,
             response_model=GroqAIAnalysisPayload,
             temperature=0.1,
-            max_tokens=8192,
+            max_tokens=3000,
         )
     except GroqServiceError as exc:
         record.status = "failed"
@@ -256,6 +278,7 @@ def run_ai_project_analysis(db: Session, project: Project) -> AIAnalysisRunRespo
         "completion_tokens": call_res.completion_tokens,
         "latency_ms": call_res.latency_ms,
         "files_analyzed": len(source_entries),
+        "retrieved_patterns": [p.model_dump() for p in retrieved_patterns],
     }
 
     record.model_used = call_res.model_used
@@ -276,6 +299,7 @@ def run_ai_project_analysis(db: Session, project: Project) -> AIAnalysisRunRespo
         completion_tokens=call_res.completion_tokens,
         latency_ms=call_res.latency_ms,
         files_analyzed=len(source_entries),
+        retrieved_patterns=retrieved_patterns,
         created_at=created_at,
         completed_at=completed_at,
         findings=persisted_findings,
@@ -316,6 +340,15 @@ def get_latest_ai_analysis(db: Session, project_id: str) -> AIAnalysisRunRespons
         except ValueError:
             meta = {}
 
+    raw_retrieved = meta.get("retrieved_patterns") or []
+    retrieved_models: list[RetrievedPatternInfo] = []
+    if isinstance(raw_retrieved, list):
+        for rp in raw_retrieved:
+            try:
+                retrieved_models.append(RetrievedPatternInfo.model_validate(rp))
+            except Exception:
+                pass
+
     return AIAnalysisRunResponse(
         ai_analysis_id=latest.id,
         project_id=project_id,
@@ -327,6 +360,7 @@ def get_latest_ai_analysis(db: Session, project_id: str) -> AIAnalysisRunRespons
         completion_tokens=int(meta.get("completion_tokens", 0)),
         latency_ms=int(meta.get("latency_ms", 0)),
         files_analyzed=int(meta.get("files_analyzed", 0)),
+        retrieved_patterns=retrieved_models,
         created_at=latest.created_at,
         completed_at=latest.completed_at,
         findings=findings,

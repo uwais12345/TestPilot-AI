@@ -19,8 +19,8 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.2.0-phase2",
-    description="TestPilot AI - Phase 2: AI Bug Reasoning & Automated Pytest Generation",
+    version="1.0.0",
+    description="TestPilot AI - Self-Learning AI System for Intelligent Software Testing and Bug Detection",
     lifespan=lifespan,
 )
 
