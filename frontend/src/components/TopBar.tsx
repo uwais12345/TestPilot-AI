@@ -138,17 +138,17 @@ export function TopBar({
     <header className="no-print relative z-30 shrink-0 border-b border-[#E6E2DC] bg-[#FFFFFF]">
       <div className="flex h-[52px] items-center justify-between gap-2 px-3 sm:px-4">
         {/* Left: Navigation Drawer + Wordmark + Breadcrumb Project Switcher */}
-        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5 overflow-hidden">
           <button
             type="button"
             onClick={onToggleMobileNav}
             aria-label="Toggle navigation drawer"
-            className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[6px] text-[#5C5852] hover:bg-[#F4F2EE] hover:text-[#181715] md:hidden"
+            className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-[6px] text-[#5C5852] hover:bg-[#F4F2EE] hover:text-[#181715] md:hidden"
           >
             <Menu className="h-4.5 w-4.5" />
           </button>
 
-          <span className="shrink-0 text-[15px] font-semibold tracking-tight text-[#181715]">
+          <span className="shrink-0 text-[14px] sm:text-[15px] font-semibold tracking-tight text-[#181715]">
             TestPilot<span className="ml-1 text-[#B84A24]">AI</span>
           </span>
 
@@ -157,13 +157,13 @@ export function TopBar({
           </span>
 
           {/* Linear/Vercel-inspired Project Switcher */}
-          <div className="relative min-w-0" ref={switcherRef}>
+          <div className="relative min-w-0 flex-1 sm:flex-initial" ref={switcherRef}>
             <button
               type="button"
               onClick={() => setSwitcherOpen((v) => !v)}
               aria-expanded={switcherOpen}
               aria-label="Switch active project"
-              className="flex min-h-[34px] max-w-[165px] sm:max-w-[230px] items-center gap-1.5 rounded-[6px] border border-transparent px-2 py-1 text-left text-[13px] font-medium text-[#181715] transition-colors hover:border-[#E6E2DC] hover:bg-[#FAF9F7]"
+              className="flex min-h-[34px] w-full max-w-full sm:max-w-[230px] items-center gap-1.5 rounded-[6px] border border-transparent px-1.5 sm:px-2 py-1 text-left text-[12.5px] sm:text-[13px] font-medium text-[#181715] transition-colors hover:border-[#E6E2DC] hover:bg-[#FAF9F7]"
             >
               {activeProject ? (
                 <>
@@ -177,7 +177,7 @@ export function TopBar({
             </button>
 
             {switcherOpen && (
-              <div className="absolute left-0 top-full z-50 mt-1.5 w-72 rounded-[8px] border border-[#E6E2DC] bg-[#FFFFFF] shadow-popover">
+              <div className="absolute left-0 top-full z-50 mt-1.5 w-72 max-w-[calc(100vw-24px)] rounded-[8px] border border-[#E6E2DC] bg-[#FFFFFF] shadow-popover">
                 <div className="border-b border-[#EFECE7] p-2">
                   <div className="relative">
                     <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#857F77]" />

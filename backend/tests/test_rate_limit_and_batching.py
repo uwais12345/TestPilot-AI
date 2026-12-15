@@ -7,7 +7,8 @@ from pydantic import SecretStr
 from app.config import settings
 from app.models.entities import AIAnalysis, TestResult, TestRun
 from app.schemas.schemas import GroqAIAnalysisPayload, GroqDebugPayload
-from app.services.exceptions import GroqRateLimitError
+from app.services.debugging_service import redact_secrets
+from app.services.exceptions import GroqRateLimitError, GroqServiceError
 from app.services.groq_client import GroqCallResult, call_groq_structured, rate_tracker
 
 
@@ -273,3 +274,68 @@ def test_debugging_batches_failures_and_preserves_prior_records_on_429(test_clie
     assert prev_ai.status_code == 200
     assert prev_ai.json()["status"] == "completed"
     assert prev_ai.json()["summary_text"] == "Prior AI analysis must remain preserved."
+
+
+def test_repair_call_falls_back_on_http_400_json_mode(monkeypatch):
+    monkeypatch.setattr(settings, "groq_api_key", SecretStr("gsk_unit_test_dummy"))
+    monkeypatch.setattr(settings, "groq_model", "primary-model")
+    monkeypatch.setattr(settings, "groq_fallback_model", "")
+
+    calls: list[bool] = []
+
+    def fake_single_call(*, api_key, model, messages, temperature, max_tokens, use_json_mode):
+        calls.append(use_json_mode)
+        if len(calls) == 1:
+            # Initial call fails JSON validation mode with HTTP 400
+            raise GroqServiceError("Groq API returned HTTP 400: json_validate_failed")
+        if len(calls) == 2:
+            # Plain completion fallback returns invalid JSON so repair runs
+            return ('not valid json {', 20, 10)
+        if len(calls) == 3:
+            # Repair call with use_json_mode=True also hits HTTP 400 -> must fall back cleanly
+            raise GroqServiceError("Groq API returned HTTP 400: json_validate_failed")
+        return ('{"summary": "Valid fallback summary", "findings": []}', 25, 15)
+
+    monkeypatch.setattr("app.services.groq_client._single_completion", fake_single_call)
+
+    res = call_groq_structured(
+        system_prompt="Return JSON",
+        user_prompt="Analyze code",
+        response_model=GroqAIAnalysisPayload,
+    )
+    assert res.data.summary == "Valid fallback summary"
+    assert calls == [True, False, True, False]
+
+
+def test_upload_stream_rejects_oversized_zip_before_buffering(test_client, monkeypatch):
+    client, _, _ = test_client
+    monkeypatch.setattr(settings, "max_upload_size_mb", 1)
+    oversized = b"PK" + (b"\x00" * (1 * 1024 * 1024 + 4096))
+    resp = client.post(
+        "/api/projects/upload",
+        files={"file": ("too_big.zip", oversized, "application/zip")},
+    )
+    assert resp.status_code == 413
+    assert "limit" in resp.json()["detail"].lower()
+
+
+def test_redact_secrets_covers_tokens_aws_and_bearer():
+    sample = (
+        'GROQ="gsk_abcdef1234567890"\n'
+        'GH="ghp_ExampleFakeToken1234567890abcdef"\n'
+        'PAT="github_pat_11AAAAA0123456789abcdef_xyz"\n'
+        'AWS="AKIAIOSFODNN7EXAMPLE"\n'
+        'AUTH="Bearer eyJhbGciOiJIUzI1NiJ9.payload"\n'
+        "password = 'supersecretpassword'\n"
+    )
+    redacted = redact_secrets(sample)
+    assert "gsk_abcdef" not in redacted
+    assert "ghp_ExampleFake" not in redacted
+    assert "github_pat_11" not in redacted
+    assert "AKIAIOSFODNN7EXAMPLE" not in redacted
+    assert "eyJhbGciOiJIUzI1NiJ9" not in redacted
+    assert "supersecretpassword" not in redacted
+    assert "[REDACTED_GROQ_KEY]" in redacted
+    assert "[REDACTED_GITHUB_TOKEN]" in redacted
+    assert "[REDACTED_AWS_KEY]" in redacted
+    assert "Bearer [REDACTED_TOKEN]" in redacted

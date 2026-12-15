@@ -5,10 +5,13 @@ import {
   ChevronRight,
   ClipboardCheck,
   Code2,
+  Container,
+  Cpu,
   Database,
   FileBarChart2,
   Home,
   Play,
+  Server,
   X,
 } from "lucide-react";
 import type { AIStatusResponse, RunnerStatusResponse } from "../types/api";
@@ -40,6 +43,18 @@ interface NavGroup {
   items: { id: NavSection; label: string; icon: typeof Home; requiresProject?: boolean }[];
 }
 
+type ServiceStateLabel = "Checking" | "Online" | "Connected" | "Ready" | "Degraded" | "Offline" | "Unavailable";
+
+interface ServiceRow {
+  id: string;
+  label: string;
+  icon: typeof Server;
+  statusLabel: ServiceStateLabel;
+  dotClass: string;
+  textClass: string;
+  tooltip: string;
+}
+
 const NAV_GROUPS: NavGroup[] = [
   {
     heading: "Workspace",
@@ -65,6 +80,166 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
+function buildServiceRows(
+  backendStatus: "checking" | "connected" | "unavailable",
+  aiStatus: AIStatusResponse | null,
+  runnerStatus: RunnerStatusResponse | null
+): { rows: ServiceRow[]; allOperational: boolean; summaryText: string } {
+  const apiRow: ServiceRow =
+    backendStatus === "connected"
+      ? {
+          id: "api",
+          label: "Backend API",
+          icon: Server,
+          statusLabel: "Online",
+          dotClass: "bg-[#15803D]",
+          textClass: "text-[#181715]",
+          tooltip: "Backend API — Online (FastAPI & SQLite service reachable)",
+        }
+      : backendStatus === "checking"
+        ? {
+            id: "api",
+            label: "Backend API",
+            icon: Server,
+            statusLabel: "Checking",
+            dotClass: "bg-[#B54708]",
+            textClass: "text-[#5C5852]",
+            tooltip: "Backend API — Checking health endpoint...",
+          }
+        : {
+            id: "api",
+            label: "Backend API",
+            icon: Server,
+            statusLabel: "Offline",
+            dotClass: "bg-[#B42318]",
+            textClass: "text-[#B42318]",
+            tooltip: "Backend API — Offline (unable to reach FastAPI server)",
+          };
+
+  let aiRow: ServiceRow;
+  if (backendStatus === "checking" && !aiStatus) {
+    aiRow = {
+      id: "ai",
+      label: "AI Engine",
+      icon: Cpu,
+      statusLabel: "Checking",
+      dotClass: "bg-[#B54708]",
+      textClass: "text-[#5C5852]",
+      tooltip: "AI Engine — Checking Groq API connectivity...",
+    };
+  } else if (backendStatus === "unavailable" || !aiStatus) {
+    aiRow = {
+      id: "ai",
+      label: "AI Engine",
+      icon: Cpu,
+      statusLabel: "Unavailable",
+      dotClass: "bg-[#B42318]",
+      textClass: "text-[#5C5852]",
+      tooltip: "AI Engine — Unavailable (backend API is offline)",
+    };
+  } else if (aiStatus.configured && aiStatus.connected) {
+    aiRow = {
+      id: "ai",
+      label: "AI Engine",
+      icon: Cpu,
+      statusLabel: "Connected",
+      dotClass: "bg-[#15803D]",
+      textClass: "text-[#181715]",
+      tooltip: `Groq AI Engine — Connected · Primary: ${aiStatus.primary_model} · Fallback: ${aiStatus.fallback_model}`,
+    };
+  } else if (aiStatus.configured && !aiStatus.connected) {
+    aiRow = {
+      id: "ai",
+      label: "AI Engine",
+      icon: Cpu,
+      statusLabel: "Degraded",
+      dotClass: "bg-[#B54708]",
+      textClass: "text-[#B54708]",
+      tooltip: `Groq AI Engine — Degraded (${aiStatus.error || "API connectivity check failed"})`,
+    };
+  } else {
+    aiRow = {
+      id: "ai",
+      label: "AI Engine",
+      icon: Cpu,
+      statusLabel: "Unavailable",
+      dotClass: "bg-[#B54708]",
+      textClass: "text-[#5C5852]",
+      tooltip: `Groq AI Engine — Unavailable (${aiStatus.error || "GROQ_API_KEY not configured"})`,
+    };
+  }
+
+  let dockerRow: ServiceRow;
+  if (backendStatus === "checking" && !runnerStatus) {
+    dockerRow = {
+      id: "docker",
+      label: "Docker Sandbox",
+      icon: Container,
+      statusLabel: "Checking",
+      dotClass: "bg-[#B54708]",
+      textClass: "text-[#5C5852]",
+      tooltip: "Docker Sandbox — Checking engine and runner image...",
+    };
+  } else if (backendStatus === "unavailable" || !runnerStatus) {
+    dockerRow = {
+      id: "docker",
+      label: "Docker Sandbox",
+      icon: Container,
+      statusLabel: "Unavailable",
+      dotClass: "bg-[#B42318]",
+      textClass: "text-[#5C5852]",
+      tooltip: "Docker Sandbox — Unavailable (backend API is offline)",
+    };
+  } else if (runnerStatus.docker_available && runnerStatus.image_ready) {
+    dockerRow = {
+      id: "docker",
+      label: "Docker Sandbox",
+      icon: Container,
+      statusLabel: "Ready",
+      dotClass: "bg-[#15803D]",
+      textClass: "text-[#181715]",
+      tooltip: `Docker Sandbox — Ready (${runnerStatus.runner_image}${
+        runnerStatus.docker_version ? `, v${runnerStatus.docker_version}` : ""
+      } · --network none, 512m RAM, 1 CPU, read-only rootfs)`,
+    };
+  } else if (runnerStatus.docker_available && !runnerStatus.image_ready) {
+    dockerRow = {
+      id: "docker",
+      label: "Docker Sandbox",
+      icon: Container,
+      statusLabel: "Degraded",
+      dotClass: "bg-[#B54708]",
+      textClass: "text-[#B54708]",
+      tooltip: `Docker Sandbox — Degraded (${runnerStatus.error || "Runner image not built"})`,
+    };
+  } else {
+    dockerRow = {
+      id: "docker",
+      label: "Docker Sandbox",
+      icon: Container,
+      statusLabel: "Unavailable",
+      dotClass: "bg-[#B42318]",
+      textClass: "text-[#B42318]",
+      tooltip: `Docker Sandbox — Unavailable (${runnerStatus.error || "Docker Engine unreachable; host execution disabled"})`,
+    };
+  }
+
+  const allOperational =
+    apiRow.statusLabel === "Online" &&
+    aiRow.statusLabel === "Connected" &&
+    dockerRow.statusLabel === "Ready";
+
+  const summaryText = allOperational
+    ? "All systems operational"
+    : backendStatus === "checking"
+      ? "Checking system status"
+      : backendStatus === "unavailable"
+        ? "Backend service offline"
+        : "Limited service availability";
+
+  return { rows: [apiRow, aiRow, dockerRow], allOperational, summaryText };
+}
+
 export function Sidebar({
   activeSection,
   collapsed,
@@ -86,8 +261,11 @@ export function Sidebar({
     return () => window.removeEventListener("keydown", onKey);
   }, [mobileOpen, onCloseMobile]);
 
-  const groqReady = Boolean(aiStatus?.configured && aiStatus?.connected);
-  const dockerReady = Boolean(runnerStatus?.docker_available && runnerStatus?.image_ready);
+  const { rows: serviceRows, allOperational, summaryText } = buildServiceRows(
+    backendStatus,
+    aiStatus,
+    runnerStatus
+  );
 
   const renderNav = (isMobileDrawer: boolean) => {
     const compact = collapsed && !isMobileDrawer;
@@ -111,6 +289,7 @@ export function Sidebar({
                       key={item.id}
                       type="button"
                       disabled={locked}
+                      aria-label={item.label}
                       onClick={() => {
                         onSelectSection(item.id);
                         if (isMobileDrawer) onCloseMobile();
@@ -131,7 +310,7 @@ export function Sidebar({
                         locked
                           ? "cursor-not-allowed text-[#A8A199]"
                           : active
-                            ? "border border-[#E6E2DC] bg-[#FFFFFF] font-semibold text-[#181715] shadow-card"
+                            ? "border border-[#E6E2DC] bg-[#FFFFFF] font-semibold text-[#181715]"
                             : "border border-transparent font-medium text-[#5C5852] hover:bg-[#ECE8E1]/70 hover:text-[#181715]"
                       }`}
                     >
@@ -155,65 +334,78 @@ export function Sidebar({
           ))}
         </nav>
 
-        <div className="border-t border-[#E6E2DC] px-2.5 py-2.5 text-[11px]">
+        {/* Enterprise Minimal System Status Panel Fixed at Sidebar Bottom */}
+        <div className="mt-auto shrink-0 border-t border-[#E6E2DC] px-2.5 py-3 font-sans">
           {!compact ? (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[#5C5852]">
-                <span>Backend API</span>
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-medium text-[#181715]">
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      backendStatus === "connected"
-                        ? "bg-[#15803D]"
-                        : backendStatus === "checking"
-                          ? "bg-[#B54708]"
-                          : "bg-[#B42318]"
-                    }`}
-                  />
-                  {backendStatus === "connected"
-                    ? "Online"
-                    : backendStatus === "checking"
-                      ? "Checking"
-                      : "Offline"}
-                </span>
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between px-0.5">
+                <span className="text-[11px] font-medium text-[#857F77]">System status</span>
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    allOperational
+                      ? "bg-[#15803D]"
+                      : backendStatus === "unavailable"
+                        ? "bg-[#B42318]"
+                        : "bg-[#B54708]"
+                  }`}
+                  aria-hidden="true"
+                />
               </div>
-              <div className="flex items-center justify-between text-[#5C5852]">
-                <span>Groq Reasoning</span>
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-medium text-[#181715]">
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${groqReady ? "bg-[#15803D]" : "bg-[#B54708]"}`}
-                  />
-                  {groqReady ? "Ready" : "Check key"}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-[#5C5852]">
-                <span>Docker Sandbox</span>
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-medium text-[#181715]">
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      dockerReady ? "bg-[#15803D]" : "bg-[#B42318]"
-                    }`}
-                  />
-                  {dockerReady ? "Isolated" : "Unavailable"}
-                </span>
+
+              <ul className="space-y-2 text-[12px]" aria-label="Service health indicators">
+                {serviceRows.map((svc) => {
+                  const SvcIcon = svc.icon;
+                  return (
+                    <li
+                      key={svc.id}
+                      title={svc.tooltip}
+                      aria-label={svc.tooltip}
+                      className="flex items-center justify-between gap-2 px-0.5 leading-none"
+                    >
+                      <span className="flex min-w-0 items-center gap-2 text-[#5C5852]">
+                        <SvcIcon className="h-3.5 w-3.5 shrink-0 text-[#857F77]" />
+                        <span className="truncate">{svc.label}</span>
+                      </span>
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1.5 text-[11.5px] font-medium ${svc.textClass}`}
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${svc.dotClass}`} />
+                        {svc.statusLabel}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div
+                className={`border-t border-[#E6E2DC] pt-2 px-0.5 text-[11px] ${
+                  allOperational ? "text-[#15803D] font-medium" : "text-[#857F77]"
+                }`}
+              >
+                {summaryText}
               </div>
             </div>
           ) : (
-            <div className="flex flex-col items-center gap-2 py-1">
-              <span
-                title={`API: ${backendStatus}`}
-                className={`h-2 w-2 rounded-full ${
-                  backendStatus === "connected" ? "bg-[#15803D]" : "bg-[#B42318]"
-                }`}
-              />
-              <span
-                title={`Groq: ${groqReady ? "Ready" : "Unavailable"}`}
-                className={`h-2 w-2 rounded-full ${groqReady ? "bg-[#15803D]" : "bg-[#B54708]"}`}
-              />
-              <span
-                title={`Docker: ${dockerReady ? "Ready" : "Unavailable"}`}
-                className={`h-2 w-2 rounded-full ${dockerReady ? "bg-[#15803D]" : "bg-[#B42318]"}`}
-              />
+            <div
+              className="flex flex-col items-center gap-2.5 py-0.5"
+              aria-label="System status indicators"
+            >
+              {serviceRows.map((svc) => {
+                const SvcIcon = svc.icon;
+                return (
+                  <div
+                    key={svc.id}
+                    title={svc.tooltip}
+                    aria-label={svc.tooltip}
+                    className="relative flex h-6 w-6 items-center justify-center rounded-[5px] text-[#5C5852] hover:bg-[#ECE8E1]/70"
+                  >
+                    <SvcIcon className="h-3.5 w-3.5" />
+                    <span
+                      className={`absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border border-[#F4F2EE] ${svc.dotClass}`}
+                    />
+                  </div>
+                );
+              })}
             </div>
           )}
 
@@ -222,9 +414,13 @@ export function Sidebar({
               type="button"
               onClick={onToggleCollapse}
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="mt-2.5 flex min-h-[30px] w-full items-center justify-center rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] text-[#5C5852] transition-colors hover:bg-[#FAF9F7] hover:text-[#181715]"
+              className="mt-3 flex min-h-[30px] w-full items-center justify-center rounded-[6px] border border-[#E6E2DC] bg-[#FFFFFF] text-[#5C5852] transition-colors hover:bg-[#FAF9F7] hover:text-[#181715]"
             >
-              {collapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
+              {collapsed ? (
+                <ChevronRight className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronLeft className="h-3.5 w-3.5" />
+              )}
             </button>
           )}
         </div>
@@ -243,7 +439,12 @@ export function Sidebar({
       </aside>
 
       {mobileOpen && (
-        <div className="no-print fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
+        <div
+          className="no-print fixed inset-0 z-50 flex md:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+        >
           <div
             className="fixed inset-0 bg-[#181715]/35 backdrop-blur-[1px]"
             onClick={onCloseMobile}

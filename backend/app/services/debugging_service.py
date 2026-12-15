@@ -26,6 +26,9 @@ from app.utils.path_safety import SecurityValidationError, validate_relative_pat
 
 _SECRET_REDACTION_PATTERNS = [
     (re.compile(r"(gsk_[A-Za-z0-9_-]{12,})"), "[REDACTED_GROQ_KEY]"),
+    (re.compile(r"(ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,})"), "[REDACTED_GITHUB_TOKEN]"),
+    (re.compile(r"\b(AKIA[0-9A-Z]{16})\b"), "[REDACTED_AWS_KEY]"),
+    (re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._-]{12,}\b"), "Bearer [REDACTED_TOKEN]"),
     (re.compile(r"(sk_[A-Za-z0-9_-]{8,})"), "[REDACTED_SECRET_KEY]"),
     (
         re.compile(

@@ -28,16 +28,25 @@ export function MetricCard({
   onClick,
   className = "",
 }: MetricCardProps) {
+  const isUnavailable = value === "—";
+  const valueToneClass = isUnavailable && tone === "default" ? "text-[#857F77]" : VALUE_TONE[tone];
+
   const inner = (
-    <>
+    <div className="flex h-full min-w-0 flex-col justify-between">
       <div className={`truncate ${TOKENS.typography.overline}`}>{label}</div>
-      <div className="mt-1 flex flex-wrap items-baseline gap-2">
-        <span className={`font-mono text-base font-semibold tabular-nums ${VALUE_TONE[tone]}`}>
+      <div className="mt-1.5 min-w-0">
+        <div
+          className={`font-sans text-[19px] leading-6 font-semibold tracking-tight tabular-nums ${valueToneClass}`}
+        >
           {value}
-        </span>
-        {supporting && <span className="text-[11px] font-medium text-[#5C5852]">{supporting}</span>}
+        </div>
+        {supporting && (
+          <div className="mt-1 truncate font-sans text-[11px] leading-4 font-normal text-[#5C5852]">
+            {supporting}
+          </div>
+        )}
       </div>
-    </>
+    </div>
   );
 
   if (onClick) {

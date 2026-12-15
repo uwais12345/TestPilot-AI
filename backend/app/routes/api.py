@@ -71,9 +71,22 @@ async def upload_project_zip(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ) -> ProjectResponse:
-    """Upload and safely extract a Python project ZIP archive."""
-    content = await file.read()
-    project = project_service.ingest_zip_project(db, file.filename or "upload.zip", content)
+    """Upload and safely extract a Python project ZIP archive using bounded chunk reading."""
+    chunks: list[bytes] = []
+    total_bytes = 0
+    max_bytes = settings.max_upload_bytes
+    while True:
+        chunk = await file.read(65536)
+        if not chunk:
+            break
+        total_bytes += len(chunk)
+        if total_bytes > max_bytes:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"ZIP upload exceeds the {settings.max_upload_size_mb} MB limit.",
+            )
+        chunks.append(chunk)
+    project = project_service.ingest_zip_project(db, file.filename or "upload.zip", b"".join(chunks))
     return ProjectResponse.model_validate(project)
 
 

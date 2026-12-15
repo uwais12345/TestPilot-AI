@@ -447,6 +447,37 @@ def _call_with_rate_limit_retry(
     )
 
 
+def _call_with_json_mode_fallback(
+    *,
+    api_key: str,
+    model: str,
+    messages: list[dict[str, str]],
+    temperature: float,
+    max_tokens: int,
+) -> tuple[str, int, int]:
+    """Invoke Groq in JSON mode, falling back to plain completion when Groq rejects JSON schema mode with HTTP 400."""
+    try:
+        return _call_with_rate_limit_retry(
+            api_key=api_key,
+            model=model,
+            messages=messages,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            use_json_mode=True,
+        )
+    except GroqServiceError as first_exc:
+        if "HTTP 400" in str(first_exc):
+            return _call_with_rate_limit_retry(
+                api_key=api_key,
+                model=model,
+                messages=messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                use_json_mode=False,
+            )
+        raise
+
+
 def call_groq_structured(
     system_prompt: str,
     user_prompt: str,
@@ -489,28 +520,13 @@ def call_groq_structured(
                 ) from last_error
 
         try:
-            try:
-                raw_content, p_tok, c_tok = _call_with_rate_limit_retry(
-                    api_key=api_key,
-                    model=model_name,
-                    messages=messages,
-                    temperature=temperature,
-                    max_tokens=max_tokens,
-                    use_json_mode=True,
-                )
-            except GroqServiceError as first_exc:
-                err_str = str(first_exc)
-                if "HTTP 400" in err_str:
-                    raw_content, p_tok, c_tok = _call_with_rate_limit_retry(
-                        api_key=api_key,
-                        model=model_name,
-                        messages=messages,
-                        temperature=temperature,
-                        max_tokens=max_tokens,
-                        use_json_mode=False,
-                    )
-                else:
-                    raise
+            raw_content, p_tok, c_tok = _call_with_json_mode_fallback(
+                api_key=api_key,
+                model=model_name,
+                messages=messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+            )
             total_prompt_tokens += p_tok
             total_completion_tokens += c_tok
 
@@ -527,7 +543,7 @@ def call_groq_structured(
                     latency_ms=elapsed_ms,
                 )
             except (json.JSONDecodeError, ValidationError) as parse_exc:
-                # One structured repair attempt on the same model, with rate-limit retry
+                # One structured repair attempt on the same model, with rate-limit retry and HTTP 400 JSON-mode fallback
                 repair_messages = messages + [
                     {"role": "assistant", "content": raw_content},
                     {
@@ -539,13 +555,12 @@ def call_groq_structured(
                         ),
                     },
                 ]
-                repaired_raw, rp_tok, rc_tok = _call_with_rate_limit_retry(
+                repaired_raw, rp_tok, rc_tok = _call_with_json_mode_fallback(
                     api_key=api_key,
                     model=model_name,
                     messages=repair_messages,
                     temperature=0.0,
                     max_tokens=max_tokens,
-                    use_json_mode=True,
                 )
                 total_prompt_tokens += rp_tok
                 total_completion_tokens += rc_tok

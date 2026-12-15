@@ -323,6 +323,9 @@ export function App() {
               activeTestRun={activeTestRun}
               fixVerification={fixVerification}
               learningStats={learningStats}
+              isAnalyzing={isAnalyzing}
+              isAiAnalyzing={isAiAnalyzing}
+              isRunningTests={isRunningTests}
             />
           ) : undefined
         }

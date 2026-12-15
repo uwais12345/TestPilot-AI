@@ -81,6 +81,12 @@ export function useWorkspace() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const inFlightLocks = useRef<Set<string>>(new Set());
+  const activeProjectIdRef = useRef<string | null>(null);
+  const workspaceRequestSeqRef = useRef<number>(0);
+
+  useEffect(() => {
+    activeProjectIdRef.current = activeProject?.id ?? null;
+  }, [activeProject]);
 
   const notifySuccess = useCallback((msg: string) => {
     setSuccessMessage(msg);
@@ -121,11 +127,15 @@ export function useWorkspace() {
     setOpenTabs((prev) => (prev.includes(filePath) ? prev : [...prev, filePath]));
     try {
       const data = await api.getSourceFile(projectId, filePath);
+      if (activeProjectIdRef.current !== projectId) return;
       setSourceFile(data);
     } catch (err) {
+      if (activeProjectIdRef.current !== projectId) return;
       setError(err instanceof Error ? err.message : "Failed to load source file.");
     } finally {
-      setIsLoadingFile(false);
+      if (activeProjectIdRef.current === projectId) {
+        setIsLoadingFile(false);
+      }
     }
   }, []);
 
@@ -163,18 +173,31 @@ export function useWorkspace() {
     setIsLoadingReport(true);
     try {
       const rep = await api.getQualityReport(projectId);
+      if (activeProjectIdRef.current !== projectId) return;
       setQualityReport(rep);
     } catch {
       // Non-fatal
     } finally {
-      setIsLoadingReport(false);
+      if (activeProjectIdRef.current === projectId) {
+        setIsLoadingReport(false);
+      }
     }
   }, []);
 
   const loadProjectWorkspace = useCallback(
     async (project: Project) => {
+      const reqSeq = ++workspaceRequestSeqRef.current;
+      activeProjectIdRef.current = project.id;
       setActiveProject(project);
       setIsLoadingWorkspace(true);
+      setFilesData(null);
+      setFindings([]);
+      setSummary(null);
+      setAiAnalysis(null);
+      setGeneratedTests([]);
+      setTestRuns([]);
+      setActiveTestRun(null);
+      setQualityReport(null);
       setSelectedFinding(null);
       setSelectedAiFinding(null);
       setSourceFile(null);
@@ -194,6 +217,9 @@ export function useWorkspace() {
             api.listGeneratedTests(project.id),
             api.listTestRuns(project.id),
           ]);
+        if (workspaceRequestSeqRef.current !== reqSeq || activeProjectIdRef.current !== project.id) {
+          return;
+        }
         setFilesData(treeResp);
         setFindings(findingsResp.findings);
         setSummary(summaryResp);
@@ -206,15 +232,22 @@ export function useWorkspace() {
           setActiveTestRun(null);
         }
         await refreshQualityReport(project.id);
+        if (workspaceRequestSeqRef.current !== reqSeq || activeProjectIdRef.current !== project.id) {
+          return;
+        }
 
         const defaultFile = findFirstPythonFile(treeResp.tree);
         if (defaultFile) {
           await openFile(project.id, defaultFile);
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load project workspace.");
+        if (workspaceRequestSeqRef.current === reqSeq && activeProjectIdRef.current === project.id) {
+          setError(err instanceof Error ? err.message : "Failed to load project workspace.");
+        }
       } finally {
-        setIsLoadingWorkspace(false);
+        if (workspaceRequestSeqRef.current === reqSeq) {
+          setIsLoadingWorkspace(false);
+        }
       }
     },
     [openFile, refreshQualityReport, selectTestRun]
@@ -381,34 +414,40 @@ export function useWorkspace() {
 
   const handleRunAnalysis = useCallback(async () => {
     if (!activeProject || inFlightLocks.current.has("static")) return;
+    const targetProjectId = activeProject.id;
     inFlightLocks.current.add("static");
     setIsAnalyzing(true);
     setError(null);
     try {
-      const result = await api.analyzeProject(activeProject.id);
+      const result = await api.analyzeProject(targetProjectId);
+      setProjects((prev) =>
+        prev.map((p) => (p.id === targetProjectId ? { ...p, status: "analyzed" } : p))
+      );
+      await syncProjectsList();
+      if (activeProjectIdRef.current !== targetProjectId) return;
       setFindings(result.findings);
       setSummary(result.summary);
       setIssueMode("static");
-      setActiveProject((prev) => (prev ? { ...prev, status: "analyzed" } : prev));
-      setProjects((prev) =>
-        prev.map((p) => (p.id === activeProject.id ? { ...p, status: "analyzed" } : p))
-      );
-      await refreshQualityReport(activeProject.id);
-      await syncProjectsList();
+      setActiveProject((prev) => (prev && prev.id === targetProjectId ? { ...prev, status: "analyzed" } : prev));
+      await refreshQualityReport(targetProjectId);
       if (result.findings.length > 0) {
         const first = result.findings[0];
         setSelectedFinding(first);
         setSelectedAiFinding(null);
-        await openFile(activeProject.id, first.file_path);
+        await openFile(targetProjectId, first.file_path);
       }
       notifySuccess(`Static scan finished with ${result.findings.length} finding(s).`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Static analysis failed.");
-      try {
-        const failedSummary = await api.getSummary(activeProject.id);
-        setSummary(failedSummary);
-      } catch {
-        // Preserve prior state
+      if (activeProjectIdRef.current === targetProjectId) {
+        setError(err instanceof Error ? err.message : "Static analysis failed.");
+        try {
+          const failedSummary = await api.getSummary(targetProjectId);
+          if (activeProjectIdRef.current === targetProjectId) {
+            setSummary(failedSummary);
+          }
+        } catch {
+          // Preserve prior state
+        }
       }
     } finally {
       inFlightLocks.current.delete("static");
@@ -418,25 +457,29 @@ export function useWorkspace() {
 
   const handleRunAiAnalysis = useCallback(async () => {
     if (!activeProject || inFlightLocks.current.has("ai")) return;
+    const targetProjectId = activeProject.id;
     inFlightLocks.current.add("ai");
     setIsAiAnalyzing(true);
     setError(null);
     try {
-      const result = await api.runAiAnalysis(activeProject.id);
+      const result = await api.runAiAnalysis(targetProjectId);
+      await refreshLearning();
+      await syncProjectsList();
+      if (activeProjectIdRef.current !== targetProjectId) return;
       setAiAnalysis(result);
       setIssueMode("ai");
-      await refreshLearning();
-      await refreshQualityReport(activeProject.id);
-      await syncProjectsList();
+      await refreshQualityReport(targetProjectId);
       if (result.findings.length > 0) {
         const first = result.findings[0];
         setSelectedAiFinding(first);
         setSelectedFinding(null);
-        await openFile(activeProject.id, first.file_path);
+        await openFile(targetProjectId, first.file_path);
       }
       notifySuccess(`AI analysis completed (${result.findings.length} findings).`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Groq AI analysis failed.");
+      if (activeProjectIdRef.current === targetProjectId) {
+        setError(err instanceof Error ? err.message : "Groq AI analysis failed.");
+      }
     } finally {
       inFlightLocks.current.delete("ai");
       setIsAiAnalyzing(false);
@@ -446,17 +489,21 @@ export function useWorkspace() {
   const handleGenerateTests = useCallback(
     async (targetFile?: string | null) => {
       if (!activeProject || inFlightLocks.current.has("gentests")) return;
+      const targetProjectId = activeProject.id;
       inFlightLocks.current.add("gentests");
       setIsGeneratingTests(true);
       setError(null);
       try {
-        const created = await api.generateTests(activeProject.id, targetFile);
-        const listResp = await api.listGeneratedTests(activeProject.id);
+        const created = await api.generateTests(targetProjectId, targetFile);
+        const listResp = await api.listGeneratedTests(targetProjectId);
+        if (activeProjectIdRef.current !== targetProjectId) return;
         setGeneratedTests(listResp.tests);
-        await refreshQualityReport(activeProject.id);
+        await refreshQualityReport(targetProjectId);
         notifySuccess(`Generated ${created.total_tests} Pytest suite(s).`);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Pytest generation failed.");
+        if (activeProjectIdRef.current === targetProjectId) {
+          setError(err instanceof Error ? err.message : "Pytest generation failed.");
+        }
       } finally {
         inFlightLocks.current.delete("gentests");
         setIsGeneratingTests(false);
@@ -468,6 +515,7 @@ export function useWorkspace() {
   const handleRunTestsInSandbox = useCallback(
     async (selectedTestIds: string[], includeExistingTests: boolean, permissionGranted: boolean) => {
       if (!activeProject || inFlightLocks.current.has("runtests")) return false;
+      const targetProjectId = activeProject.id;
       inFlightLocks.current.add("runtests");
       setIsRunningTests(true);
       setError(null);
@@ -475,26 +523,29 @@ export function useWorkspace() {
       setDebugAnalysis(null);
       try {
         const run = await api.runTestsInSandbox(
-          activeProject.id,
+          targetProjectId,
           selectedTestIds,
           includeExistingTests,
           permissionGranted
         );
+        await syncProjectsList();
+        if (activeProjectIdRef.current !== targetProjectId) return true;
         setTestRuns((prev) => [run, ...prev]);
         setActiveTestRun(run);
-        await refreshQualityReport(activeProject.id);
-        await syncProjectsList();
+        await refreshQualityReport(targetProjectId);
         notifySuccess(`Docker run finished: ${run.passed}/${run.total_tests} passed.`);
         return true;
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Docker test execution failed.");
+        if (activeProjectIdRef.current === targetProjectId) {
+          setError(err instanceof Error ? err.message : "Docker test execution failed.");
+        }
         return false;
       } finally {
         inFlightLocks.current.delete("runtests");
         setIsRunningTests(false);
       }
     },
-    [activeProject, notifySuccess, refreshQualityReport]
+    [activeProject, notifySuccess, refreshQualityReport, syncProjectsList]
   );
 
   const handleDebugTestRun = useCallback(

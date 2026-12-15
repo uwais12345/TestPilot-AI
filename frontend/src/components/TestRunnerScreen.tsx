@@ -29,10 +29,8 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  MetricCard,
   PageContainer,
   PageHeader,
-  ResponsiveGrid,
   SectionCard,
 } from "./layout";
 
@@ -271,71 +269,31 @@ export function TestRunnerScreen({
       }
       notices={notices}
     >
-      {/* Pass Rate & Measured Coverage Strip */}
-      <SectionCard
-        flush
-        footer={
-          <div className="flex items-start gap-2 text-[11px] text-[#5C5852]">
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B84A24]" />
-            <span>
-              <strong>Coverage vs. Correctness:</strong> Line coverage reports which source lines ran during testing; high coverage does not guarantee assertions verify intended behavior or cover edge-case bugs.
-            </span>
-          </div>
-        }
-      >
-        <ResponsiveGrid cols={4} divided>
-          <MetricCard
-            label="Test Pass Rate"
-            value={passRate !== null ? `${passRate}%` : "Not executed"}
-            supporting={
-              activeTestRun ? `${activeTestRun.passed}/${activeTestRun.total_tests} passed` : undefined
-            }
-          />
-          <MetricCard
-            label="Failed / Errored"
-            value={activeTestRun ? activeTestRun.failed + activeTestRun.errors : "—"}
-            tone={
-              activeTestRun && activeTestRun.failed + activeTestRun.errors > 0
-                ? "danger"
-                : "default"
-            }
-            supporting={
-              activeTestRun && activeTestRun.skipped > 0
-                ? `${activeTestRun.skipped} skipped`
-                : undefined
-            }
-          />
-          <MetricCard
-            label="Line Coverage"
-            value={
-              activeTestRun && activeTestRun.coverage_percentage !== null
-                ? `${activeTestRun.coverage_percentage.toFixed(1)}%`
-                : "Unavailable"
-            }
-            tone="accent"
-            supporting={
-              activeTestRun?.coverage_report
-                ? `${activeTestRun.coverage_report.covered_statements}/${activeTestRun.coverage_report.total_statements} lines`
-                : undefined
-            }
-          />
-          <MetricCard
-            label="Execution Time"
-            value={activeTestRun ? `${(activeTestRun.duration_ms / 1000).toFixed(2)}s` : "—"}
-            supporting={activeTestRun ? `exit ${activeTestRun.exit_code ?? "?"}` : undefined}
-          />
-        </ResponsiveGrid>
-      </SectionCard>
-
-      {/* Compact Pass/Fail Distribution Bar (only when real test results exist) */}
-      {activeTestRun && distWidths && (
-        <SectionCard>
+      {/* Run Outcome Distribution (replaces redundant metric strip; project totals live in top bar) */}
+      {activeTestRun && distWidths ? (
+        <SectionCard
+          footer={
+            <div className="flex items-start gap-2 text-[11px] text-[#5C5852]">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B84A24]" />
+              <span>
+                <strong>Coverage vs. Correctness:</strong> Line coverage reports which source lines ran during testing; high coverage does not guarantee assertions verify intended behavior or cover edge-case bugs.
+              </span>
+            </div>
+          }
+        >
           <div className="space-y-2 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold text-[#181715]">
-                Execution Outcome Distribution ({activeTestRun.total_tests} tests)
-              </span>
-              <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-[#181715]">
+                  Execution Outcome Distribution ({activeTestRun.total_tests} tests)
+                </span>
+                <span className="text-[11px] text-[#5C5852]">
+                  {passRate !== null ? `${passRate}% pass` : "No tests"} ·{" "}
+                  {(activeTestRun.duration_ms / 1000).toFixed(2)}s · exit{" "}
+                  {activeTestRun.exit_code ?? "?"}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-[11px] tabular-nums">
                 <span className="inline-flex items-center gap-1.5 text-[#15803D]">
                   <span className="h-2 w-2 rounded-full bg-[#15803D]" />
                   Passed: {activeTestRun.passed}
@@ -377,6 +335,13 @@ export function TestRunnerScreen({
             </div>
           </div>
         </SectionCard>
+      ) : (
+        <div className="flex items-start gap-2 rounded-[8px] border border-[#E6E2DC] bg-[#FFFFFF] px-4 py-3 text-[11px] text-[#5C5852]">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B84A24]" />
+          <span>
+            <strong>Coverage vs. Correctness:</strong> Line coverage reports which source lines ran during testing; high coverage does not guarantee assertions verify intended behavior or cover edge-case bugs.
+          </span>
+        </div>
       )}
 
       {/* Sub-navigation Tabs */}

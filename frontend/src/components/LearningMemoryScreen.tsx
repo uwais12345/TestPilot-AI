@@ -87,31 +87,38 @@ export function LearningMemoryScreen({
       <SectionCard flush>
         <ResponsiveGrid cols={5} divided>
           <MetricCard
-            label="Stored Patterns"
-            value={learningStats?.total_verified_patterns ?? learningPatterns.length}
+            label="Global Patterns"
+            value={learningStats ? learningStats.total_verified_patterns : "—"}
+            supporting={learningStats ? "SQLite verified index" : "Unavailable"}
           />
           <MetricCard
-            label="Retrieved Latest"
-            value={learningStats?.patterns_retrieved_in_latest_analysis ?? 0}
+            label="Latest Scan Hits"
+            value={learningStats ? learningStats.patterns_retrieved_in_latest_analysis : "—"}
             tone="accent"
+            supporting={learningStats ? "Matched active analysis" : "Unavailable"}
           />
           <MetricCard
-            label="Total Reuses"
-            value={learningStats?.total_pattern_reuses ?? 0}
+            label="Global Reuses"
+            value={learningStats ? learningStats.total_pattern_reuses : "—"}
             tone="success"
+            supporting={learningStats ? "Total prompt retrievals" : "Unavailable"}
           />
           <MetricCard
             label="Rejected Fixes"
-            value={learningStats?.rejected_correction_count ?? 0}
+            value={learningStats ? learningStats.rejected_correction_count : "—"}
             tone="danger"
+            supporting={learningStats ? "Excluded from hints" : "Unavailable"}
           />
           <MetricCard
-            label="Retrieval Status"
+            label="Index Status"
             value={
-              (learningStats?.total_verified_patterns ?? learningPatterns.length) > 0
-                ? "Active"
-                : "Empty Index"
+              learningStats
+                ? learningStats.total_verified_patterns > 0
+                  ? "Active"
+                  : "Empty"
+                : "—"
             }
+            supporting={learningStats ? "TF-IDF cosine memory" : "Unavailable"}
             className="col-span-2 sm:col-span-1"
           />
         </ResponsiveGrid>
