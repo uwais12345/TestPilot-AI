@@ -1,0 +1,333 @@
+"""Phase 2 Groq AI defect analysis and read-only fix suggestion service.
+
+Reads source files safely from isolated workspaces without executing any
+untrusted code or modifying original project files.
+"""
+
+import json
+import os
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Optional
+
+from fastapi import HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.models.entities import AIAnalysis, AIFinding, AnalysisRun, Finding, Project
+from app.schemas.schemas import (
+    AIAnalysisRunResponse,
+    AIFindingResponse,
+    GroqAIAnalysisPayload,
+)
+from app.services.exceptions import GroqServiceError
+from app.services.groq_client import call_groq_structured
+from app.services.parser_service import parse_project_workspace
+from app.utils.path_safety import is_ignored_dir
+
+SEVERITY_ORDER = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3, "Info": 4}
+
+_AI_SYSTEM_PROMPT = """You are a senior Python software quality assurance and security engineer.
+Analyze the provided Python source files, AST symbols, and static/security findings.
+Identify BOTH:
+1. Semantic/logic bugs, arithmetic/formula errors, edge cases (e.g., division by zero), and missing input validation that static linters cannot detect.
+2. Root causes and concrete remediation guidance for the most impactful static/security/maintainability defects.
+
+STRICT RULES:
+- Return ONLY a valid JSON object matching this exact schema:
+{
+  "summary": "Concise 2-4 sentence architectural and defect summary.",
+  "findings": [
+    {
+      "file_path": "exact relative path from the provided files list",
+      "line_number": 1,
+      "end_line": 1,
+      "linked_finding_id": null,
+      "issue_type": "Logic Bug | Edge Case | Validation Gap | Security Risk | Static Defect | Maintainability",
+      "severity": "Critical | High | Medium | Low | Info",
+      "title": "Short defect title",
+      "root_cause": "Clear technical explanation of why the code is defective.",
+      "impact": "Concrete failure mode, wrong output, crash, or security exposure.",
+      "fix_suggestion": "Actionable step-by-step fix recommendation.",
+      "suggested_patch": "Short corrected Python snippet or null",
+      "confidence": "High | Medium | Low"
+    }
+  ]
+}
+- Every file_path MUST exactly match one of the provided workspace file paths.
+- Every line_number MUST correspond to an actual 1-based line number in that file.
+- Do not fabricate defects in clean code; report only real, evidence-backed findings.
+"""
+
+
+def _collect_source_files_for_ai(workspace_root: Path) -> list[tuple[str, str, int]]:
+    """Collect bounded Python source files (prioritizing non-test modules) with line counts."""
+    root_resolved = workspace_root.resolve()
+    non_test: list[tuple[str, str, int]] = []
+    test_files: list[tuple[str, str, int]] = []
+
+    for dirpath, dirnames, filenames in os.walk(root_resolved, followlinks=False):
+        dirnames[:] = sorted(d for d in dirnames if not is_ignored_dir(d))
+        for fname in sorted(filenames):
+            if not fname.endswith(".py"):
+                continue
+            fpath = Path(dirpath) / fname
+            if fpath.is_symlink():
+                continue
+            rel = fpath.resolve().relative_to(root_resolved).as_posix()
+            try:
+                content = fpath.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            line_count = max(1, len(content.splitlines()))
+            is_test = fname.startswith("test_") or "/tests/" in f"/{rel}" or rel.startswith("tests/")
+            if is_test:
+                test_files.append((rel, content, line_count))
+            else:
+                non_test.append((rel, content, line_count))
+
+    combined = non_test + test_files
+    return combined[: settings.max_ai_files_per_run]
+
+
+def _format_numbered_source(rel_path: str, content: str, max_chars: int = 8000) -> str:
+    lines = content.splitlines()
+    numbered = "\n".join(f"{idx + 1}: {line}" for idx, line in enumerate(lines))
+    if len(numbered) > max_chars:
+        numbered = numbered[:max_chars] + "\n... [truncated]"
+    return f"### FILE: {rel_path}\n```python\n{numbered}\n```"
+
+
+def _row_to_schema(row: AIFinding) -> AIFindingResponse:
+    return AIFindingResponse(
+        id=row.id,
+        file_path=row.file_path,
+        line_number=row.line_number,
+        end_line=row.end_line,
+        linked_finding_id=row.linked_finding_id,
+        issue_type=row.issue_type,  # type: ignore[arg-type]
+        severity=row.severity,  # type: ignore[arg-type]
+        title=row.title,
+        root_cause=row.root_cause,
+        impact=row.impact,
+        fix_suggestion=row.fix_suggestion,
+        suggested_patch=row.suggested_patch,
+        confidence=row.confidence,  # type: ignore[arg-type]
+        status=row.status,
+    )
+
+
+def run_ai_project_analysis(db: Session, project: Project) -> AIAnalysisRunResponse:
+    """Execute Phase 2 Groq AI defect analysis and persist structured findings in SQLite."""
+    workspace_root = Path(project.workspace_path)
+    if not workspace_root.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project workspace directory does not exist.",
+        )
+
+    source_entries = _collect_source_files_for_ai(workspace_root)
+    if not source_entries:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Project contains no Python source files to analyze with AI.",
+        )
+
+    latest_static_run = db.scalars(
+        select(AnalysisRun)
+        .where(AnalysisRun.project_id == project.id)
+        .order_by(AnalysisRun.started_at.desc())
+        .limit(1)
+    ).first()
+
+    static_findings: list[Finding] = []
+    if latest_static_run:
+        static_findings = list(
+            db.scalars(
+                select(Finding).where(Finding.analysis_run_id == latest_static_run.id)
+            ).all()
+        )
+
+    parse_output = parse_project_workspace(workspace_root)
+    line_limits = {rel: count for rel, _, count in source_entries}
+
+    static_context_lines = [
+        f"- id={f.id} | {f.file_path}:{f.line_number} | {f.severity} | {f.detected_by} {f.rule_id} | {f.title}"
+        for f in static_findings[:30]
+    ]
+    symbol_context_lines = [
+        f"- {s.file_path}:{s.line_number} {s.kind} {s.name}({', '.join(s.args)})"
+        + (" [PLACEHOLDER]" if s.is_placeholder else "")
+        for s in parse_output.symbols[:60]
+    ]
+
+    files_block = "\n\n".join(
+        _format_numbered_source(rel, content) for rel, content, _ in source_entries
+    )
+    user_prompt = (
+        f"Project: {project.name}\n"
+        f"Available Python Files: {list(line_limits.keys())}\n\n"
+        f"AST Symbols:\n"
+        + ("\n".join(symbol_context_lines) if symbol_context_lines else "None")
+        + "\n\nExisting Phase 1 Static/Security Findings:\n"
+        + ("\n".join(static_context_lines) if static_context_lines else "None run yet")
+        + f"\n\nSource Files (1-based line numbers):\n\n{files_block}"
+    )
+
+    ai_analysis_id = str(uuid.uuid4())
+    created_at = datetime.now(timezone.utc)
+    record = AIAnalysis(
+        id=ai_analysis_id,
+        project_id=project.id,
+        analysis_run_id=latest_static_run.id if latest_static_run else None,
+        model_used=settings.groq_model,
+        status="running",
+        created_at=created_at,
+    )
+    db.add(record)
+    db.commit()
+
+    try:
+        call_res = call_groq_structured(
+            system_prompt=_AI_SYSTEM_PROMPT,
+            user_prompt=user_prompt,
+            response_model=GroqAIAnalysisPayload,
+            temperature=0.1,
+            max_tokens=8192,
+        )
+    except GroqServiceError as exc:
+        record.status = "failed"
+        record.completed_at = datetime.now(timezone.utc)
+        record.summary_text = str(exc)
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Groq AI analysis failed: {exc}",
+        ) from exc
+
+    static_ids = {f.id for f in static_findings}
+    persisted_findings: list[AIFindingResponse] = []
+
+    for item in call_res.data.findings:
+        normalized_path = item.file_path.replace("\\", "/").lstrip("./")
+        if normalized_path not in line_limits:
+            continue
+        max_line = line_limits[normalized_path]
+        line_num = max(1, min(item.line_number, max_line))
+        end_line = (
+            max(line_num, min(item.end_line, max_line))
+            if item.end_line is not None
+            else line_num
+        )
+        linked_id = item.linked_finding_id if item.linked_finding_id in static_ids else None
+
+        finding_id = str(uuid.uuid4())
+        row = AIFinding(
+            id=finding_id,
+            ai_analysis_id=ai_analysis_id,
+            project_id=project.id,
+            linked_finding_id=linked_id,
+            file_path=normalized_path,
+            line_number=line_num,
+            end_line=end_line,
+            issue_type=item.issue_type,
+            severity=item.severity,
+            title=item.title,
+            root_cause=item.root_cause,
+            impact=item.impact,
+            fix_suggestion=item.fix_suggestion,
+            suggested_patch=item.suggested_patch,
+            confidence=item.confidence,
+            status="Open",
+        )
+        db.add(row)
+        persisted_findings.append(_row_to_schema(row))
+
+    persisted_findings.sort(
+        key=lambda f: (SEVERITY_ORDER.get(f.severity, 99), f.file_path, f.line_number)
+    )
+
+    completed_at = datetime.now(timezone.utc)
+    metrics_meta = {
+        "fallback_used": call_res.fallback_used,
+        "prompt_tokens": call_res.prompt_tokens,
+        "completion_tokens": call_res.completion_tokens,
+        "latency_ms": call_res.latency_ms,
+        "files_analyzed": len(source_entries),
+    }
+
+    record.model_used = call_res.model_used
+    record.status = "completed"
+    record.summary_text = call_res.data.summary
+    record.raw_metrics_json = json.dumps(metrics_meta)
+    record.completed_at = completed_at
+    db.commit()
+
+    return AIAnalysisRunResponse(
+        ai_analysis_id=ai_analysis_id,
+        project_id=project.id,
+        status="completed",
+        model_used=call_res.model_used,
+        fallback_used=call_res.fallback_used,
+        summary_text=call_res.data.summary,
+        prompt_tokens=call_res.prompt_tokens,
+        completion_tokens=call_res.completion_tokens,
+        latency_ms=call_res.latency_ms,
+        files_analyzed=len(source_entries),
+        created_at=created_at,
+        completed_at=completed_at,
+        findings=persisted_findings,
+    )
+
+
+def get_latest_ai_analysis(db: Session, project_id: str) -> AIAnalysisRunResponse:
+    """Fetch the latest persisted Phase 2 AI analysis and findings for a project."""
+    latest = db.scalars(
+        select(AIAnalysis)
+        .where(AIAnalysis.project_id == project_id)
+        .order_by(AIAnalysis.created_at.desc())
+        .limit(1)
+    ).first()
+
+    if not latest:
+        return AIAnalysisRunResponse(
+            ai_analysis_id=None,
+            project_id=project_id,
+            status="not_run",
+            findings=[],
+        )
+
+    rows = list(
+        db.scalars(
+            select(AIFinding).where(AIFinding.ai_analysis_id == latest.id)
+        ).all()
+    )
+    findings = [_row_to_schema(r) for r in rows]
+    findings.sort(
+        key=lambda f: (SEVERITY_ORDER.get(f.severity, 99), f.file_path, f.line_number)
+    )
+
+    meta: dict = {}
+    if latest.raw_metrics_json:
+        try:
+            meta = json.loads(latest.raw_metrics_json)
+        except ValueError:
+            meta = {}
+
+    return AIAnalysisRunResponse(
+        ai_analysis_id=latest.id,
+        project_id=project_id,
+        status=latest.status,
+        model_used=latest.model_used,
+        fallback_used=bool(meta.get("fallback_used", False)),
+        summary_text=latest.summary_text,
+        prompt_tokens=int(meta.get("prompt_tokens", 0)),
+        completion_tokens=int(meta.get("completion_tokens", 0)),
+        latency_ms=int(meta.get("latency_ms", 0)),
+        files_analyzed=int(meta.get("files_analyzed", 0)),
+        created_at=latest.created_at,
+        completed_at=latest.completed_at,
+        findings=findings,
+    )

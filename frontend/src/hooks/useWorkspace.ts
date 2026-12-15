@@ -1,0 +1,297 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "../services/api";
+import type {
+  AIAnalysisRunResponse,
+  AIFinding,
+  AIStatusResponse,
+  AnalysisSummary,
+  FileTreeNode,
+  Finding,
+  GeneratedTest,
+  Project,
+  ProjectFilesResponse,
+  SourceFileResponse,
+} from "../types/api";
+
+function findFirstPythonFile(nodes: FileTreeNode[]): string | null {
+  for (const node of nodes) {
+    if (node.type === "file" && node.extension === ".py") {
+      return node.path;
+    }
+    if (node.type === "directory") {
+      const found = findFirstPythonFile(node.children);
+      if (found) return found;
+    }
+  }
+  for (const node of nodes) {
+    if (node.type === "file") return node.path;
+  }
+  return null;
+}
+
+export function useWorkspace() {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [activeProject, setActiveProject] = useState<Project | null>(null);
+  const [filesData, setFilesData] = useState<ProjectFilesResponse | null>(null);
+  const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
+  const [sourceFile, setSourceFile] = useState<SourceFileResponse | null>(null);
+  const [findings, setFindings] = useState<Finding[]>([]);
+  const [summary, setSummary] = useState<AnalysisSummary | null>(null);
+  const [selectedFinding, setSelectedFinding] = useState<Finding | null>(null);
+
+  // Phase 2 state
+  const [aiStatus, setAiStatus] = useState<AIStatusResponse | null>(null);
+  const [aiAnalysis, setAiAnalysis] = useState<AIAnalysisRunResponse | null>(null);
+  const [selectedAiFinding, setSelectedAiFinding] = useState<AIFinding | null>(null);
+  const [generatedTests, setGeneratedTests] = useState<GeneratedTest[]>([]);
+  const [issueMode, setIssueMode] = useState<"static" | "ai">("static");
+
+  const [isImporting, setIsImporting] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isAiAnalyzing, setIsAiAnalyzing] = useState(false);
+  const [isGeneratingTests, setIsGeneratingTests] = useState(false);
+  const [isLoadingFile, setIsLoadingFile] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const openFile = useCallback(async (projectId: string, filePath: string) => {
+    setIsLoadingFile(true);
+    setSelectedFilePath(filePath);
+    try {
+      const data = await api.getSourceFile(projectId, filePath);
+      setSourceFile(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load source file.");
+    } finally {
+      setIsLoadingFile(false);
+    }
+  }, []);
+
+  const loadProjectWorkspace = useCallback(
+    async (project: Project) => {
+      setActiveProject(project);
+      setSelectedFinding(null);
+      setSelectedAiFinding(null);
+      setSourceFile(null);
+      setSelectedFilePath(null);
+      setError(null);
+
+      try {
+        const [treeResp, findingsResp, summaryResp, aiResp, testsResp] = await Promise.all([
+          api.getProjectFiles(project.id),
+          api.getFindings(project.id),
+          api.getSummary(project.id),
+          api.getAiFindings(project.id),
+          api.listGeneratedTests(project.id),
+        ]);
+        setFilesData(treeResp);
+        setFindings(findingsResp.findings);
+        setSummary(summaryResp);
+        setAiAnalysis(aiResp);
+        setGeneratedTests(testsResp.tests);
+
+        const defaultFile = findFirstPythonFile(treeResp.tree);
+        if (defaultFile) {
+          await openFile(project.id, defaultFile);
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to load project workspace.");
+      }
+    },
+    [openFile]
+  );
+
+  const refreshInitialData = useCallback(async () => {
+    try {
+      const [list, groqStatus] = await Promise.all([api.listProjects(), api.aiStatus()]);
+      setProjects(list);
+      setAiStatus(groqStatus);
+    } catch {
+      // Backend might still be starting on initial load
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshInitialData();
+  }, [refreshInitialData]);
+
+  const handleLoadDemo = useCallback(async () => {
+    setIsImporting(true);
+    setError(null);
+    try {
+      const project = await api.loadDemoProject();
+      setProjects((prev) => [project, ...prev.filter((p) => p.id !== project.id)]);
+      await loadProjectWorkspace(project);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load demo project.");
+    } finally {
+      setIsImporting(false);
+    }
+  }, [loadProjectWorkspace]);
+
+  const handleUploadZip = useCallback(
+    async (file: File) => {
+      setIsImporting(true);
+      setError(null);
+      try {
+        const project = await api.uploadProjectZip(file);
+        setProjects((prev) => [project, ...prev]);
+        await loadProjectWorkspace(project);
+        return true;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "ZIP upload failed.");
+        return false;
+      } finally {
+        setIsImporting(false);
+      }
+    },
+    [loadProjectWorkspace]
+  );
+
+  const handleImportGitHub = useCallback(
+    async (repoUrl: string) => {
+      setIsImporting(true);
+      setError(null);
+      try {
+        const project = await api.importGitHubRepo(repoUrl);
+        setProjects((prev) => [project, ...prev]);
+        await loadProjectWorkspace(project);
+        return true;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "GitHub import failed.");
+        return false;
+      } finally {
+        setIsImporting(false);
+      }
+    },
+    [loadProjectWorkspace]
+  );
+
+  const handleRunAnalysis = useCallback(async () => {
+    if (!activeProject) return;
+    setIsAnalyzing(true);
+    setError(null);
+    try {
+      const result = await api.analyzeProject(activeProject.id);
+      setFindings(result.findings);
+      setSummary(result.summary);
+      setIssueMode("static");
+      setActiveProject((prev) => (prev ? { ...prev, status: "analyzed" } : prev));
+      setProjects((prev) =>
+        prev.map((p) => (p.id === activeProject.id ? { ...p, status: "analyzed" } : p))
+      );
+      if (result.findings.length > 0) {
+        const first = result.findings[0];
+        setSelectedFinding(first);
+        setSelectedAiFinding(null);
+        await openFile(activeProject.id, first.file_path);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Static analysis failed.");
+      try {
+        const failedSummary = await api.getSummary(activeProject.id);
+        setSummary(failedSummary);
+      } catch {
+        // Ignore secondary summary fetch failure
+      }
+    } finally {
+      setIsAnalyzing(false);
+    }
+  }, [activeProject, openFile]);
+
+  const handleRunAiAnalysis = useCallback(async () => {
+    if (!activeProject) return;
+    setIsAiAnalyzing(true);
+    setError(null);
+    try {
+      const result = await api.runAiAnalysis(activeProject.id);
+      setAiAnalysis(result);
+      setIssueMode("ai");
+      if (result.findings.length > 0) {
+        const first = result.findings[0];
+        setSelectedAiFinding(first);
+        setSelectedFinding(null);
+        await openFile(activeProject.id, first.file_path);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Groq AI analysis failed.");
+    } finally {
+      setIsAiAnalyzing(false);
+    }
+  }, [activeProject, openFile]);
+
+  const handleGenerateTests = useCallback(
+    async (targetFile?: string | null) => {
+      if (!activeProject) return;
+      setIsGeneratingTests(true);
+      setError(null);
+      try {
+        await api.generateTests(activeProject.id, targetFile);
+        const listResp = await api.listGeneratedTests(activeProject.id);
+        setGeneratedTests(listResp.tests);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Pytest generation failed.");
+      } finally {
+        setIsGeneratingTests(false);
+      }
+    },
+    [activeProject]
+  );
+
+  const handleSelectFinding = useCallback(
+    async (finding: Finding) => {
+      setSelectedFinding(finding);
+      setSelectedAiFinding(null);
+      setIssueMode("static");
+      if (activeProject && selectedFilePath !== finding.file_path) {
+        await openFile(activeProject.id, finding.file_path);
+      }
+    },
+    [activeProject, openFile, selectedFilePath]
+  );
+
+  const handleSelectAiFinding = useCallback(
+    async (finding: AIFinding) => {
+      setSelectedAiFinding(finding);
+      setSelectedFinding(null);
+      setIssueMode("ai");
+      if (activeProject && selectedFilePath !== finding.file_path) {
+        await openFile(activeProject.id, finding.file_path);
+      }
+    },
+    [activeProject, openFile, selectedFilePath]
+  );
+
+  return {
+    projects,
+    activeProject,
+    filesData,
+    selectedFilePath,
+    sourceFile,
+    findings,
+    summary,
+    selectedFinding,
+    aiStatus,
+    aiAnalysis,
+    selectedAiFinding,
+    generatedTests,
+    issueMode,
+    setIssueMode,
+    isImporting,
+    isAnalyzing,
+    isAiAnalyzing,
+    isGeneratingTests,
+    isLoadingFile,
+    error,
+    setError,
+    loadProjectWorkspace,
+    openFile,
+    handleLoadDemo,
+    handleUploadZip,
+    handleImportGitHub,
+    handleRunAnalysis,
+    handleRunAiAnalysis,
+    handleGenerateTests,
+    handleSelectFinding,
+    handleSelectAiFinding,
+  };
+}
